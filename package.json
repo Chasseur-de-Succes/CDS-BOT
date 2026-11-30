@@ -19,7 +19,6 @@
         "flag-icons": "^7.5.0",
         "moment": "^2.31.0",
         "moment-timezone": "^0.6.3",
-        "mongoose": "^5.13.4",
         "node-schedule": "^2.0.0",
         "objection": "^3.1.5",
         "pg": "^8.20.0",
