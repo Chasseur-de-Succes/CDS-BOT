@@ -40,7 +40,7 @@ const schedule = async (interaction, options) => {
     }
 
     // Si l'auteur n'est pas capitaine ou admin
-    if (!isAdmin && !grp.captain._id.equals(authorDb._id)) {
+    if (!isAdmin && grp.captain !== authorDb.id) {
         return interaction.editReply({
             embeds: [
                 createError(`Tu n'es pas capitaine du groupe ${grp.name} !`),
