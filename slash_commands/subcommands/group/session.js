@@ -66,12 +66,12 @@ const schedule = async (interaction, options) => {
         });
     }
 
-    // Parse string to Moment (date)
+    // Parse string to date
     const dateEvent = moment.tz(
         `${dateVoulue} ${heureVoulue}`,
         allowedDateFormat,
         "Europe/Paris",
-    );
+    ).toDate();
     const dateTimestamp = {
         full: discordTimestamp(dateEvent, "F"),
         short: discordTimestamp(dateEvent, "f"),
@@ -131,13 +131,13 @@ const schedule = async (interaction, options) => {
 
     // créer/update rappel
     if (indexDateEvent >= 0) {
-        deleteRappelJob(client, grp, dateEvent.toDate());
+        deleteRappelJob(client, grp, dateEvent);
     } else {
         await createRappelJob(
             client,
             interaction.guildId,
             grp,
-            dateEvent.toDate(),
+            dateEvent,
         );
     }
 
