@@ -112,7 +112,7 @@ module.exports = {
                 module.exports.envoiMpRappel(
                     client,
                     job.guildId,
-                    groupe,
+                    groupe.id,
                     job.args[1],
                 );
                 // update job
