@@ -20,7 +20,7 @@ module.exports = {
      * @param {*} client le client
      * @param {*} groupes les groupes à rappeler
      */
-    async createRappelJob(client, guildId, groupe, date) {
+    async createRappelJob(client, guildId, group, date) {
         if (date) {
             let i = 0;
             const options = {
@@ -33,7 +33,7 @@ module.exports = {
             const d = moment.tz(date, "Europe/Paris");
 
             // 1j avant
-            let jobName = `rappel_1d_${groupe.name}_${date.toLocaleDateString(
+            let jobName = `rappel_1d_${group.name}_${date.toLocaleDateString(
                 "fr-FR",
                 options,
             )}`;
@@ -44,14 +44,14 @@ module.exports = {
                 guildId: guildId,
                 when: minus1day,
                 functionName: "envoiMpRappel",
-                args: [groupe.id, "jour"],
+                args: [group.id, "jour"],
             };
 
             if (minus1day.isAfter(moment().tz("Europe/Paris"))) {
                 await module.exports.updateOrCreateRappelJob(
                     client,
                     job1j,
-                    groupe,
+                    group,
                     minus1day,
                 );
             }
@@ -62,7 +62,7 @@ module.exports = {
             // TODO regrouper car similaire a au dessus ?
             // ou attendre que la methode soit fini et faire la suite
             // 1h avant
-            jobName = `rappel_1h_${groupe.name}_${date.toLocaleDateString(
+            jobName = `rappel_1h_${group.name}_${date.toLocaleDateString(
                 "fr-FR",
                 options,
             )}`;
@@ -73,14 +73,14 @@ module.exports = {
                 guildId: guildId,
                 when: minus1hour,
                 functionName: "envoiMpRappel",
-                args: [groupe.id, "heure"],
+                args: [group.id, "heure"],
             };
 
             if (minus1hour.isAfter(moment().tz("Europe/Paris"))) {
                 await module.exports.updateOrCreateRappelJob(
                     client,
                     job1h,
-                    groupe,
+                    group,
                     minus1hour,
                 );
             }
@@ -93,9 +93,9 @@ module.exports = {
      * Créer ou maj le {@link Job}
      * @param {*} client le client
      * @param {*} job le Job à créer ou maj
-     * @param {*} groupe le groupe lié au job
+     * @param {*} group le groupe lié au job
      */
-    async updateOrCreateRappelJob(client, job, groupe, when) {
+    async updateOrCreateRappelJob(client, job, group, when) {
         try {
             // cancel ancien job si existe
             if (scheduledJobs[job.name]) scheduledJobs[job.name].cancel();
@@ -104,7 +104,7 @@ module.exports = {
             const jobDb = await JobRepository.create(job);
 
             logger.info(
-                `-- Création rappel le ${when} pour groupe ${groupe.name}..`,
+                `-- Création rappel le ${when} pour groupe ${group.name}..`,
             );
             logger.info(`** ${when.toDate()}`);
 
@@ -112,7 +112,7 @@ module.exports = {
                 module.exports.envoiMpRappel(
                     client,
                     job.guildId,
-                    groupe.id,
+                    group.id,
                     job.args[1],
                 );
                 // update job
@@ -160,24 +160,24 @@ module.exports = {
     /**
      * Envoie un MP de rappel
      * @param {*} client le client
-     * @param {*} groupeId l'id du groupe
+     * @param {*} groupId l'id du groupe
      * @param {*} typeHoraire le type d'horaire (jours/heures)
      */
-    envoiMpRappel: (client, guildId, groupeId, typeHoraire) => {
+    envoiMpRappel: (client, guildId, groupId, typeHoraire) => {
         const membersGuild = client.guilds.cache.get(guildId).members.cache;
-        GroupRepository.findByIdWithRelations(groupeId).then(async (groupe) => {
+        GroupRepository.findByIdWithRelations(groupId).then(async (group) => {
             // TODO a filtrer depuis findGroupe
-            if (!groupe?.validated) {
+            if (!group?.validated) {
                 logger.info(
-                    `Envoi rappel via MP et via channel pour groupe ${groupe.name} !`,
+                    `Envoi rappel via MP et via channel pour groupe ${group.name} !`,
                 );
 
                 // envoi un message dans le channel du groupe
-                if (groupe.channelId) {
+                if (group.channelId) {
                     const guild = await client.guilds.cache.get(guildId);
                     if (guild) {
                         const channel = await guild.channels.cache.get(
-                            groupe.channelId,
+                            group.channelId,
                         );
 
                         if (channel) {
@@ -189,13 +189,13 @@ module.exports = {
                 }
 
                 // va MP tous les joueurs présents dans le groupe
-                for (const member of groupe.members) {
+                for (const member of group.members) {
                     const crtUser = membersGuild.get(member.discordId);
                     if (crtUser) {
                         const rappelEmbed = await createEmbedGroupInfo(
                             client,
                             membersGuild,
-                            groupe,
+                            group,
                             false,
                         );
                         crtUser.send({
