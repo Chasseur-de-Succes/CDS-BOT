@@ -10,7 +10,7 @@ const { ObservationRepository } = require("../../../../repositories");
 
 async function generateDesc(observations, client) {
     let desc = `**Nombre total d'utilisateurs : ${observations.length}**\n`;
-    for (let obs in observations) {
+    for (const obs of observations) {
         let user;
         try {
             const fetched = await client.users.fetch(obs.userId);
@@ -32,7 +32,6 @@ async function list(interaction, options) {
     await interaction.deferReply();
 
     const observations = await ObservationRepository.findAllGroupedByUser();
-    console.log(`[DEBUG] observations: ${JSON.stringify(observations)}`);
     const nbPages = Math.ceil(observations.length / pageSize);
 
     if (observations.length === 0) {
@@ -56,7 +55,10 @@ async function list(interaction, options) {
 
     let startIndex = (currentPage - 1) * pageSize;
     let endIndex = Math.min(startIndex + pageSize, observations.length);
-    let desc = await generateDesc(observations, client);
+    let desc = await generateDesc(
+        observations.slice(startIndex, endIndex),
+        client,
+    );
 
     let embed = new EmbedBuilder()
         .setColor(CRIMSON)
@@ -98,7 +100,10 @@ async function list(interaction, options) {
 
         startIndex = (currentPage - 1) * pageSize;
         endIndex = Math.min(startIndex + pageSize, observations.length);
-        desc = generateDesc(observations.slice(startIndex, endIndex), client);
+        desc = await generateDesc(
+            observations.slice(startIndex, endIndex),
+            client,
+        );
 
         embed.setDescription(desc);
         embed.setFooter({ text: `Page ${currentPage}/${nbPages}` });
