@@ -119,6 +119,10 @@ class TowerRepository extends BaseRepository {
     updateMessageClue(idMsgClue, data) {
         return MessageClue.query().findById(idMsgClue).patch(data);
     }
+
+    updateClueField(id, data) {
+        return ClueField.query().findById(id).patch(data);
+    }
 }
 
 module.exports = new TowerRepository();

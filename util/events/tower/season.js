@@ -107,9 +107,9 @@ async function seasonOne(
             .catch(() => null);
 
         if (msgClue) {
-            await Promise.all(
+            await Promise.all( // ici // 250600
                 newlyFound.map((f) =>
-                    TowerRepository.update(f.id, { found: true }),
+                    TowerRepository.updateClueField(f.id, { found: true }),
                 ),
             );
             newlyFound.forEach((f) => {
