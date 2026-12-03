@@ -152,10 +152,10 @@ async function jeux(interaction, options, showGame = false) {
             }
 
             // empeche l'achat si - de 2j
-            const nbDiffDays = Math.abs(
-                moment(userDb.lastBuy).diff(moment(), "days"),
-            );
-            if (userDb.lastBuy && nbDiffDays <= 2) {
+            const nbDiffDays = userDb.lastBuy
+                ? moment().diff(moment(userDb.lastBuy), "days", true)
+                : Number.POSITIVE_INFINITY;
+            if (nbDiffDays < 2) {
                 collector.stop();
                 return itr.reply({
                     embeds: [

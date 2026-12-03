@@ -42,7 +42,7 @@ module.exports = {
             const job1j = {
                 name: jobName,
                 guildId: guildId,
-                when: minus1day,
+                when: minus1day.toDate(),
                 functionName: "envoiMpRappel",
                 args: [group.id, "jour"],
             };
@@ -71,7 +71,7 @@ module.exports = {
             const job1h = {
                 name: jobName,
                 guildId: guildId,
-                when: minus1hour,
+                when: minus1hour.toDate(),
                 functionName: "envoiMpRappel",
                 args: [group.id, "heure"],
             };
@@ -139,6 +139,8 @@ module.exports = {
                     job.args[0],
                     job.args[1],
                 );
+                // update job
+                JobRepository.update(job.id, { pending: false });
             });
         }
 
@@ -324,7 +326,7 @@ module.exports = {
                     // si leur date d'arrivée dans le discord >= 2mois (~61 jours), on donne 'Chasseur'
                     // sinon Ecuyer
                     members.each(async (m) => {
-                        if (daysDiff(m.joinedAt, new Date()) === 61) {
+                        if (daysDiff(m.joinedAt, new Date()) >= 61) {
                             // - prévenir user
                             logger.info(
                                 `.. ${m.user.tag} devient Chasseur ! (présence de +2mois)`,
@@ -377,7 +379,8 @@ module.exports = {
                                         `Impossible d'ajouter le rôle Chasseur à ${m.user.tag} : ${err}`,
                                     ),
                                 );
-                        } else {
+                        } else if (!m._roles.includes(ecuyer.id)) {
+                            // déjà Écuyer : inutile de refaire l'appel API
                             m.roles
                                 .add(ecuyer)
                                 .catch((err) =>

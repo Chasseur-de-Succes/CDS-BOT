@@ -9,6 +9,7 @@ const {
 } = require("discord.js");
 const { createError } = require("../util/envoiMsg");
 const { TimestampStyles } = require("@discordjs/formatters");
+const { DISCORD_LIMITS } = require("../util/constants");
 const { UserRepository, GroupRepository } = require("../repositories");
 
 module.exports = {
@@ -124,14 +125,67 @@ module.exports = {
     },
 };
 
+// retourne le lundi et le dimanche de la semaine contenant la date donnée
+function getWeekRange(date) {
+    const day = new Date(date);
+    // getDay() renvoie 0 pour dimanche : on le ramène en fin de semaine
+    const dayOfWeek = (day.getDay() + 6) % 7; // 0 = lundi .. 6 = dimanche
+
+    const monday = new Date(day);
+    monday.setDate(day.getDate() - dayOfWeek);
+    monday.setHours(0, 0, 0, 0);
+
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
+
+    return { monday, sunday };
+}
+
+// Limite de caractères par jour : on garde une marge pour le titre, le footer
+// et les noms de fields afin de rester sous la limite totale de l'embed.
+const CALENDAR_OVERHEAD = 300;
+const MAX_FIELD_LENGTH = Math.min(
+    DISCORD_LIMITS.EMBED_FIELD_VALUE_MAX_LENGTH,
+    Math.floor(
+        (DISCORD_LIMITS.EMBED_TOTAL_MAX_LENGTH - CALENDAR_OVERHEAD) / 7,
+    ),
+);
+
+// Construit la valeur d'un field à partir des sessions du jour, en tronquant
+// proprement si la limite Discord est dépassée.
+function formatSessions(sessions) {
+    if (sessions.length === 0) return "◾◾◾";
+
+    const full = sessions.join("\n");
+    if (full.length <= MAX_FIELD_LENGTH) return full;
+
+    const parts = [];
+    let length = 0;
+    const reserve = 30; // place pour la ligne "… et N autres"
+
+    for (let i = 0; i < sessions.length; i++) {
+        const separator = parts.length > 0 ? 1 : 0;
+        if (
+            length + separator + sessions[i].length + reserve >
+            MAX_FIELD_LENGTH
+        ) {
+            const omitted = sessions.length - i;
+            parts.push(`… et ${omitted} autre${omitted > 1 ? "s" : ""}`);
+            break;
+        }
+        parts.push(sessions[i]);
+        length += separator + sessions[i].length;
+    }
+
+    return parts.join("\n");
+}
+
 // créer un embed, du lundi au dimanche de la date donnée
 // contenant pour chaque jour les événements de l'utilisateur donné
 async function createEmbed(date, guildId, dbUser, username) {
     // récupère le lundi / dimanche de la semaine du jour donnée
-    const crtLundi = new Date(date.setDate(date.getDate() - date.getDay() + 1));
-    const crtDimanche = new Date(
-        date.setDate(date.getDate() - date.getDay() + 7),
-    );
+    const { monday: crtLundi, sunday: crtDimanche } = getWeekRange(date);
     const jours = await findEventBetween(
         crtLundi,
         crtDimanche,
@@ -189,31 +243,23 @@ async function findEventBetween(lundi, dimanche, guildId, dbUser) {
             guildId,
         );
 
-        let fieldValue = "◾◾◾";
+        const sessions = [];
         for (const group of groups) {
             const { channelId, dates, gameInfo } = group;
             const game = gameInfo?.name ?? "Jeu inconnu";
 
+            // compare la journée complète (jour + mois + année)
             const found = (dates ?? []).filter(
-                (d) =>
-                    date.getDate() === d.getDate() &&
-                    date.getDay() === d.getDay(),
+                (d) => date.toDateString() === d.toDateString(),
             );
-            if (found.length) {
-                const infos = [];
 
-                for (const foundElement of found) {
-                    infos.push(
-                        `**| ${time(
-                            foundElement,
-                            TimestampStyles.ShortTime,
-                        )} |**`,
-                    );
-                    infos.push(`*${game}*`);
-                    infos.push(`<#${channelId}>`);
-                }
-
-                fieldValue = infos.join("\n");
+            for (const foundElement of found) {
+                sessions.push(
+                    `**| ${time(
+                        foundElement,
+                        TimestampStyles.ShortTime,
+                    )} |**\n*${game}*\n<#${channelId}>`,
+                );
             }
         }
 
@@ -222,7 +268,7 @@ async function findEventBetween(lundi, dimanche, guildId, dbUser) {
                 weekday: "short",
                 day: "2-digit",
             }),
-            value: fieldValue,
+            value: formatSessions(sessions),
             inline: i !== 6, // si dernier (dimanche) pas de inline
         };
     }

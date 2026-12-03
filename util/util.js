@@ -5,7 +5,7 @@ function escapeRegExp(string) {
 }
 
 function daysDiff(d1, d2) {
-    const diffTime = Math.abs(d2 - d1);
+    const diffTime = d2 - d1;
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return diffDays <= 0 ? 0 : diffDays;
 }

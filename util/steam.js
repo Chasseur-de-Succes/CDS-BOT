@@ -257,7 +257,10 @@ module.exports = (client) => {
         // PI : passage en timestamp ms pour éviter de créer une Date à chaque boucle
         const startTime = new Date(startDate).getTime();
         const finishedAfterStart = achievements.some(
-            (ach) => ach.unlocktime && ach.unlocktime * 1000 > startTime,
+            (ach) =>
+                ach.achieved === 1 &&
+                ach.unlocktime > 0 &&
+                ach.unlocktime * 1000 > startTime,
         );
 
         return {

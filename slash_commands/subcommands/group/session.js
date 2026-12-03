@@ -48,15 +48,17 @@ const schedule = async (interaction, options) => {
         });
     }
 
-    // Test si date bon format
+    // Parse la date une seule fois, en mode strict, dans le fuseau de référence
     const allowedDateFormat = ["DD/MM/YY HH:mm", "DD/MM/YYYY HH:mm"];
-    if (
-        !moment(
+    const dateEvent = moment
+        .tz(
             `${dateVoulue} ${heureVoulue}`,
             allowedDateFormat,
             true,
-        ).isValid()
-    ) {
+            "Europe/Paris",
+        )
+        .toDate();
+    if (Number.isNaN(dateEvent.getTime())) {
         return interaction.editReply({
             embeds: [
                 createError(
@@ -65,13 +67,6 @@ const schedule = async (interaction, options) => {
             ],
         });
     }
-
-    // Parse string to date
-    const dateEvent = moment.tz(
-        `${dateVoulue} ${heureVoulue}`,
-        allowedDateFormat,
-        "Europe/Paris",
-    ).toDate();
     const dateTimestamp = {
         full: discordTimestamp(dateEvent, "F"),
         short: discordTimestamp(dateEvent, "f"),
