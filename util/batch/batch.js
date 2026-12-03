@@ -169,7 +169,7 @@ module.exports = {
         const membersGuild = client.guilds.cache.get(guildId).members.cache;
         GroupRepository.findByIdWithRelations(groupId).then(async (group) => {
             // TODO a filtrer depuis findGroupe
-            if (!group?.validated) {
+            if (group && !group.validated) {
                 logger.info(
                     `Envoi rappel via MP et via channel pour groupe ${group.name} !`,
                 );
