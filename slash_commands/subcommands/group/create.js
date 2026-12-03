@@ -16,7 +16,8 @@ const {
 
 const create = async (interaction, options) => {
     const nameGrp = options.get("nom")?.value;
-    const nbMaxMember = options.getInteger("max")?.value; // INTEGER
+    // INTEGER : null si absent, et 0 = illimité (comme /group nb-participant)
+    const nbMaxMember = options.getInteger("max") || null;
     const gameAppid = options.get("jeu")?.value;
     const description = options.get("description")?.value;
     const client = interaction.client;
