@@ -128,12 +128,7 @@ const schedule = async (interaction, options) => {
     if (indexDateEvent >= 0) {
         deleteRappelJob(client, grp, dateEvent);
     } else {
-        await createRappelJob(
-            client,
-            interaction.guildId,
-            grp,
-            dateEvent,
-        );
+        await createRappelJob(client, interaction.guildId, grp, dateEvent);
     }
 
     // update msg

@@ -147,9 +147,7 @@ function getWeekRange(date) {
 const CALENDAR_OVERHEAD = 300;
 const MAX_FIELD_LENGTH = Math.min(
     DISCORD_LIMITS.EMBED_FIELD_VALUE_MAX_LENGTH,
-    Math.floor(
-        (DISCORD_LIMITS.EMBED_TOTAL_MAX_LENGTH - CALENDAR_OVERHEAD) / 7,
-    ),
+    Math.floor((DISCORD_LIMITS.EMBED_TOTAL_MAX_LENGTH - CALENDAR_OVERHEAD) / 7),
 );
 
 // Construit la valeur d'un field à partir des sessions du jour, en tronquant
