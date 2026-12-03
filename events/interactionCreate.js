@@ -45,11 +45,16 @@ module.exports = {
                     `Erreur lors de l'exécution de la commande ${interaction.commandName}`,
                 );
                 // TODO Embed error
-                // TODO editReply ou reply..
-                await interaction.reply({
-                    content: "There was an error while executing this command!",
-                    flags: MessageFlags.Ephemeral,
-                });
+                const content =
+                    "There was an error while executing this command!";
+                if (interaction.deferred || interaction.replied) {
+                    await interaction.editReply({ content });
+                } else {
+                    await interaction.reply({
+                        content,
+                        flags: MessageFlags.Ephemeral,
+                    });
+                }
             }
         } else if (interaction.isAutocomplete()) {
             const command = interaction.client.commands.get(
