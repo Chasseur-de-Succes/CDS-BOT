@@ -416,6 +416,7 @@ module.exports = {
                 { hour: 23, minute: 59, tz },
                 async () => {
                     const monthIndex = moment().tz(tz).month(); // 0 = janvier
+                    let needsRelaunch = false;
                     for (const guild of client.guilds.cache.values()) {
                         const tower =
                             await TowerRepository.findByGuildIdAndStarted(
@@ -428,15 +429,18 @@ module.exports = {
                         if (tower.season === 0) {
                             continue;
                         }
-
                         if (tower.messageClue?.month === monthIndex) {
                             continue;
                         }
 
-                        // relance le job monthly_clue
+                        // relance le job monthly_clue (une seule fois après la boucle)
                         logger.info(
                             `-- relance du job monthly_clue pour ${guild.name}..`,
                         );
+                        needsRelaunch = true;
+                    }
+
+                    if (needsRelaunch) {
                         scheduledJobs["monthly_clue"].invoke();
                     }
                 },
@@ -457,9 +461,9 @@ module.exports = {
                             msgClue?.description ||
                             "Aucun indice disponible pour ce mois.";
 
-                        const clueFields = await TowerRepository.findClueFields(
-                            msgClue.id,
-                        );
+                        const clueFields = msgClue
+                            ? await TowerRepository.findClueFields(msgClue.id)
+                            : [];
                         const genres =
                             clueFields?.filter((cf) => cf.type === "genre") ||
                             [];
@@ -530,15 +534,17 @@ module.exports = {
                                 await msg.pin().catch(() => null);
 
                                 // save id message pour edit fields plus tard
-                                await TowerRepository.update(tower.id, {
-                                    msgClueId: msgClue.id,
-                                });
-                                await TowerRepository.updateMessageClue(
-                                    msgClue.id,
-                                    {
-                                        idMsg: msg.id,
-                                    },
-                                );
+                                if (msgClue) {
+                                    await TowerRepository.update(tower.id, {
+                                        msgClueId: msgClue.id,
+                                    });
+                                    await TowerRepository.updateMessageClue(
+                                        msgClue.id,
+                                        {
+                                            idMsg: msg.id,
+                                        },
+                                    );
+                                }
                                 logger.info(
                                     `.. Embed mensuel envoyé pour le mois ${monthName}`,
                                 );
