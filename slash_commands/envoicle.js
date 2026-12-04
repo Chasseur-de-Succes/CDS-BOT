@@ -122,13 +122,7 @@ module.exports = {
         const idItem = itrSelect.values[0];
 
         const item = await GameItemShopRepository.findByIdWithRelations(idItem);
-        embed = await sendKey(
-            client,
-            vendeur,
-            vendeurDb,
-            item,
-            daKey,
-        );
+        embed = await sendKey(client, vendeur, vendeurDb, item, daKey);
 
         await interaction.editReply({
             embeds: [embed],
