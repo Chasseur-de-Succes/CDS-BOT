@@ -63,7 +63,7 @@ const validerJeu = async (interaction, options) => {
 
     // si la saison n'a pas encore commencé (à faire manuellement via commande '<préfix>tower start')
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const season = currentTower.season;
+    const season = currentTower?.season;
     if (typeof season === "undefined") {
         logger.info(".. évènement tower pas encore commencé");
         return await interaction.editReply({

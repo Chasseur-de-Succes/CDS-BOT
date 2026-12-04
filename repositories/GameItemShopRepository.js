@@ -15,7 +15,7 @@ class GameItemShopRepository extends BaseRepository {
     findPendingItems(userId) {
         return this.Model.query()
             .where("seller", userId)
-            .and("state", "pending")
+            .andWhere("state", "pending")
             .withGraphFetched("[gameInfo, sellerInfo, buyerInfo]");
     }
 
