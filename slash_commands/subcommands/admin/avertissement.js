@@ -129,7 +129,7 @@ const avertissement = async (interaction, options) => {
                             );
 
                         // send message channel group
-                        channel.send(`> <@${userDb.userId}> a été kick.`);
+                        channel.send(`> <@${userDb.discordId}> a été kick.`);
                     }
                     await leaveGroup(client, guildId, groupe, userDb);
                 }
