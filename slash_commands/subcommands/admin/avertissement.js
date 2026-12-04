@@ -68,6 +68,7 @@ const avertissement = async (interaction, options) => {
     const role404 = interaction.guild.roles.cache.find(
         (r) => r.name === "Erreur 404",
     );
+    let isDMSend = true;
     if (role404) {
         // si warning == 3 => on donne le role
         // sinon, si <= 2 on l'enleve (si a le role)
@@ -146,7 +147,19 @@ const avertissement = async (interaction, options) => {
                                                      ▶️ Tu ne peux **plus rejoindre** un groupe
                                                      
                                                      Si cela est une erreur, n'hésite pas à contacter un administrateur.`);
-            user.send({ embeds: [mp] });
+
+            try {
+                await user.send({ embeds: [mp] });
+            } catch (error) {
+                if ([50007, 50278].includes(error.code)) {
+                    logger.warn(
+                        `DM impossible pour ${user.username}. Raison: DM restriction (Erreur Discord ${error.code})`,
+                    );
+                } else {
+                    logger.error(`Erreur inattendue : ${error}`);
+                }
+                isDMSend = false;
+            }
         } else if (userDb.nbWarning <= 2) {
             // eneleve le role
             member.roles.remove(role404);
@@ -173,12 +186,28 @@ const avertissement = async (interaction, options) => {
                 .setColor(color)
                 .setTitle(titleMp)
                 .setDescription(descMp);
-            user.send({ embeds: [mp] });
+
+            try {
+                await user.send({ embeds: [mp] });
+            } catch (error) {
+                if ([50007, 50278].includes(error.code)) {
+                    logger.warn(
+                        `DM impossible pour ${user.username}. Raison: DM restriction (Erreur Discord ${error.code})`,
+                    );
+                } else {
+                    logger.error(`Erreur inattendue : ${error}`);
+                }
+                isDMSend = false;
+            }
         }
     } else {
         logger.info(
             `.. role Erreur 404 pas encore créé pour ${interaction.guild.name}`,
         );
+    }
+
+    if (!isDMSend) {
+        desc += `\n⚠️ **Notification non envoyé**. Ses paramètres de confidentialité empêchent la réception des messages privés.`;
     }
 
     const embed = new EmbedBuilder()

@@ -165,7 +165,7 @@ module.exports = {
      * @param {*} groupId l'id du groupe
      * @param {*} typeHoraire le type d'horaire (jours/heures)
      */
-    envoiMpRappel: (client, guildId, groupId, typeHoraire) => {
+    envoiMpRappel: async (client, guildId, groupId, typeHoraire) => {
         const membersGuild = client.guilds.cache.get(guildId).members.cache;
         GroupRepository.findByIdWithRelations(groupId).then(async (group) => {
             // TODO a filtrer depuis findGroupe
@@ -192,18 +192,28 @@ module.exports = {
 
                 // va MP tous les joueurs présents dans le groupe
                 for (const member of group.members) {
-                    const crtUser = membersGuild.get(member.discordId);
-                    if (crtUser) {
-                        const rappelEmbed = await createEmbedGroupInfo(
-                            client,
-                            membersGuild,
-                            group,
-                            false,
-                        );
-                        crtUser.send({
-                            content: `**⏰ RAPPEL** dans 1 ${typeHoraire}, tu participes à un évènement : `,
-                            embeds: [rappelEmbed],
-                        });
+                    try {
+                        const crtUser = membersGuild.get(member.discordId);
+                        if (crtUser) {
+                            const rappelEmbed = await createEmbedGroupInfo(
+                                client,
+                                membersGuild,
+                                group,
+                                false,
+                            );
+                            await crtUser.send({
+                                content: `**⏰ RAPPEL** dans 1 ${typeHoraire}, tu participes à un évènement : `,
+                                embeds: [rappelEmbed],
+                            });
+                        }
+                    } catch (error) {
+                        if ([50007, 50278].includes(error.code)) {
+                            logger.warn(
+                                `DM impossible pour ${crtUser.username}. Raison: DM restriction (Erreur Discord ${error.code})`,
+                            );
+                        } else {
+                            logger.error(`Erreur inattendue : ${error}`);
+                        }
                     }
                 }
             }
