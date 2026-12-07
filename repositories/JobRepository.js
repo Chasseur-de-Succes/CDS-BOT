@@ -25,9 +25,7 @@ class JobRepository extends BaseRepository {
         const threshold = new Date(Date.now() - graceMinutes * 60 * 1000);
 
         return this.Model.query().where((builder) => {
-            builder.where("pending", false).orWhere((sub) => {
-                sub.where("pending", true).where("when", "<", threshold);
-            });
+            builder.where("pending", false).orWhere("when", "<", threshold);
         });
     }
 }
