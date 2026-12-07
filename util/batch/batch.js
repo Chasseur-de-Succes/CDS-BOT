@@ -20,7 +20,7 @@ module.exports = {
      * @param {*} client le client
      * @param {*} groupes les groupes à rappeler
      */
-    async createRappelJob(client, guildId, groupe, date) {
+    async createRappelJob(client, guildId, group, date) {
         if (date) {
             let i = 0;
             const options = {
@@ -33,7 +33,7 @@ module.exports = {
             const d = moment.tz(date, "Europe/Paris");
 
             // 1j avant
-            let jobName = `rappel_1d_${groupe.name}_${date.toLocaleDateString(
+            let jobName = `rappel_1d_${group.name}_${date.toLocaleDateString(
                 "fr-FR",
                 options,
             )}`;
@@ -42,16 +42,16 @@ module.exports = {
             const job1j = {
                 name: jobName,
                 guildId: guildId,
-                when: minus1day,
+                when: minus1day.toDate(),
                 functionName: "envoiMpRappel",
-                args: [groupe.id, "jour"],
+                args: [group.id, "jour"],
             };
 
             if (minus1day.isAfter(moment().tz("Europe/Paris"))) {
                 await module.exports.updateOrCreateRappelJob(
                     client,
                     job1j,
-                    groupe,
+                    group,
                     minus1day,
                 );
             }
@@ -62,7 +62,7 @@ module.exports = {
             // TODO regrouper car similaire a au dessus ?
             // ou attendre que la methode soit fini et faire la suite
             // 1h avant
-            jobName = `rappel_1h_${groupe.name}_${date.toLocaleDateString(
+            jobName = `rappel_1h_${group.name}_${date.toLocaleDateString(
                 "fr-FR",
                 options,
             )}`;
@@ -71,16 +71,16 @@ module.exports = {
             const job1h = {
                 name: jobName,
                 guildId: guildId,
-                when: minus1hour,
+                when: minus1hour.toDate(),
                 functionName: "envoiMpRappel",
-                args: [groupe.id, "heure"],
+                args: [group.id, "heure"],
             };
 
             if (minus1hour.isAfter(moment().tz("Europe/Paris"))) {
                 await module.exports.updateOrCreateRappelJob(
                     client,
                     job1h,
-                    groupe,
+                    group,
                     minus1hour,
                 );
             }
@@ -93,9 +93,9 @@ module.exports = {
      * Créer ou maj le {@link Job}
      * @param {*} client le client
      * @param {*} job le Job à créer ou maj
-     * @param {*} groupe le groupe lié au job
+     * @param {*} group le groupe lié au job
      */
-    async updateOrCreateRappelJob(client, job, groupe, when) {
+    async updateOrCreateRappelJob(client, job, group, when) {
         try {
             // cancel ancien job si existe
             if (scheduledJobs[job.name]) scheduledJobs[job.name].cancel();
@@ -104,7 +104,7 @@ module.exports = {
             const jobDb = await JobRepository.create(job);
 
             logger.info(
-                `-- Création rappel le ${when} pour groupe ${groupe.name}..`,
+                `-- Création rappel le ${when} pour groupe ${group.name}..`,
             );
             logger.info(`** ${when.toDate()}`);
 
@@ -112,7 +112,7 @@ module.exports = {
                 module.exports.envoiMpRappel(
                     client,
                     job.guildId,
-                    groupe,
+                    group.id,
                     job.args[1],
                 );
                 // update job
@@ -139,6 +139,8 @@ module.exports = {
                     job.args[0],
                     job.args[1],
                 );
+                // update job
+                JobRepository.update(job.id, { pending: false });
             });
         }
 
@@ -160,24 +162,24 @@ module.exports = {
     /**
      * Envoie un MP de rappel
      * @param {*} client le client
-     * @param {*} groupeId l'id du groupe
+     * @param {*} groupId l'id du groupe
      * @param {*} typeHoraire le type d'horaire (jours/heures)
      */
-    envoiMpRappel: (client, guildId, groupeId, typeHoraire) => {
+    envoiMpRappel: async (client, guildId, groupId, typeHoraire) => {
         const membersGuild = client.guilds.cache.get(guildId).members.cache;
-        GroupRepository.findByIdWithRelations(groupeId).then(async (groupe) => {
+        GroupRepository.findByIdWithRelations(groupId).then(async (group) => {
             // TODO a filtrer depuis findGroupe
-            if (!groupe?.validated) {
+            if (group && !group.validated) {
                 logger.info(
-                    `Envoi rappel via MP et via channel pour groupe ${groupe.name} !`,
+                    `Envoi rappel via MP et via channel pour groupe ${group.name} !`,
                 );
 
                 // envoi un message dans le channel du groupe
-                if (groupe.channelId) {
+                if (group.channelId) {
                     const guild = await client.guilds.cache.get(guildId);
                     if (guild) {
                         const channel = await guild.channels.cache.get(
-                            groupe.channelId,
+                            group.channelId,
                         );
 
                         if (channel) {
@@ -189,19 +191,29 @@ module.exports = {
                 }
 
                 // va MP tous les joueurs présents dans le groupe
-                for (const member of groupe.members) {
-                    const crtUser = membersGuild.get(member.discordId);
-                    if (crtUser) {
-                        const rappelEmbed = await createEmbedGroupInfo(
-                            client,
-                            membersGuild,
-                            groupe,
-                            false,
-                        );
-                        crtUser.send({
-                            content: `**⏰ RAPPEL** dans 1 ${typeHoraire}, tu participes à un évènement : `,
-                            embeds: [rappelEmbed],
-                        });
+                for (const member of group.members) {
+                    try {
+                        const crtUser = membersGuild.get(member.discordId);
+                        if (crtUser) {
+                            const rappelEmbed = await createEmbedGroupInfo(
+                                client,
+                                membersGuild,
+                                group,
+                                false,
+                            );
+                            await crtUser.send({
+                                content: `**⏰ RAPPEL** dans 1 ${typeHoraire}, tu participes à un évènement : `,
+                                embeds: [rappelEmbed],
+                            });
+                        }
+                    } catch (error) {
+                        if ([50007, 50278].includes(error.code)) {
+                            logger.warn(
+                                `DM impossible pour ${crtUser.username}. Raison: DM restriction (Erreur Discord ${error.code})`,
+                            );
+                        } else {
+                            logger.error(`Erreur inattendue : ${error}`);
+                        }
                     }
                 }
             }
@@ -324,7 +336,7 @@ module.exports = {
                     // si leur date d'arrivée dans le discord >= 2mois (~61 jours), on donne 'Chasseur'
                     // sinon Ecuyer
                     members.each(async (m) => {
-                        if (daysDiff(m.joinedAt, new Date()) === 61) {
+                        if (daysDiff(m.joinedAt, new Date()) >= 61) {
                             // - prévenir user
                             logger.info(
                                 `.. ${m.user.tag} devient Chasseur ! (présence de +2mois)`,
@@ -377,7 +389,8 @@ module.exports = {
                                         `Impossible d'ajouter le rôle Chasseur à ${m.user.tag} : ${err}`,
                                     ),
                                 );
-                        } else {
+                        } else if (!m._roles.includes(ecuyer.id)) {
+                            // déjà Écuyer : inutile de refaire l'appel API
                             m.roles
                                 .add(ecuyer)
                                 .catch((err) =>
@@ -413,6 +426,7 @@ module.exports = {
                 { hour: 23, minute: 59, tz },
                 async () => {
                     const monthIndex = moment().tz(tz).month(); // 0 = janvier
+                    let needsRelaunch = false;
                     for (const guild of client.guilds.cache.values()) {
                         const tower =
                             await TowerRepository.findByGuildIdAndStarted(
@@ -425,15 +439,18 @@ module.exports = {
                         if (tower.season === 0) {
                             continue;
                         }
-
                         if (tower.messageClue?.month === monthIndex) {
                             continue;
                         }
 
-                        // relance le job monthly_clue
+                        // relance le job monthly_clue (une seule fois après la boucle)
                         logger.info(
                             `-- relance du job monthly_clue pour ${guild.name}..`,
                         );
+                        needsRelaunch = true;
+                    }
+
+                    if (needsRelaunch) {
                         scheduledJobs["monthly_clue"].invoke();
                     }
                 },
@@ -454,9 +471,9 @@ module.exports = {
                             msgClue?.description ||
                             "Aucun indice disponible pour ce mois.";
 
-                        const clueFields = await TowerRepository.findClueFields(
-                            msgClue.id,
-                        );
+                        const clueFields = msgClue
+                            ? await TowerRepository.findClueFields(msgClue.id)
+                            : [];
                         const genres =
                             clueFields?.filter((cf) => cf.type === "genre") ||
                             [];
@@ -527,15 +544,17 @@ module.exports = {
                                 await msg.pin().catch(() => null);
 
                                 // save id message pour edit fields plus tard
-                                await TowerRepository.update(tower.id, {
-                                    msgClueId: msgClue.id,
-                                });
-                                await TowerRepository.updateMessageClue(
-                                    msgClue.id,
-                                    {
-                                        idMsg: msg.id,
-                                    },
-                                );
+                                if (msgClue) {
+                                    await TowerRepository.update(tower.id, {
+                                        msgClueId: msgClue.id,
+                                    });
+                                    await TowerRepository.updateMessageClue(
+                                        msgClue.id,
+                                        {
+                                            idMsg: msg.id,
+                                        },
+                                    );
+                                }
                                 logger.info(
                                     `.. Embed mensuel envoyé pour le mois ${monthName}`,
                                 );

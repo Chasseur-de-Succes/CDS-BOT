@@ -14,10 +14,19 @@ class JobRepository extends BaseRepository {
         return this.Model.query().where("pending", true);
     }
 
-    findObsolete() {
-        return this.Model.query()
-            .where("pending", false)
-            .orWhere("when", "<=", new Date());
+    /**
+     * Jobs à nettoyer :
+     * - les jobs terminés (`pending = false`) ;
+     * - les jobs encore pending mais dont l'heure est dépassée depuis plus de
+     *   `graceMinutes`, pour éviter de supprimer un rappel qui vient de tomber
+     *   (ex. rappel de 00:00 pendant le nettoyage de minuit).
+     */
+    findObsolete(graceMinutes = 60) {
+        const threshold = new Date(Date.now() - graceMinutes * 60 * 1000);
+
+        return this.Model.query().where((builder) => {
+            builder.where("pending", false).orWhere("when", "<", threshold);
+        });
     }
 }
 

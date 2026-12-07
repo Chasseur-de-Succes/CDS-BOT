@@ -1,6 +1,6 @@
 {
     "name": "cds-bot",
-    "version": "1.8.0",
+    "version": "2.0.1-r2",
     "description": "private bot",
     "main": "index.js",
     "scripts": {
@@ -14,13 +14,12 @@
         "cpu-stat": "^2.0.1",
         "date.format": "^1.1.2",
         "discord.js": "^14.27.0",
-        "dotenv": "^17.4.2",
+        "dotenv": "^18.0.10",
         "knex": "^3.1.0",
         "flag-icons": "^7.5.0",
         "moment": "^2.31.0",
         "moment-timezone": "^0.6.3",
-        "mongoose": "^5.13.4",
-        "node-schedule": "^2.0.0",
+        "node-schedule": "^2.1.2",
         "objection": "^3.1.5",
         "pg": "^8.20.0",
         "sharp": "^0.35.3",
@@ -31,6 +30,6 @@
         "winston-daily-rotate-file": "^5.0.0"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.7"
+        "@biomejs/biome": "2.6.9"
     }
 }
