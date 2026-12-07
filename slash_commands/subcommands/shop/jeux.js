@@ -152,10 +152,10 @@ async function jeux(interaction, options, showGame = false) {
             }
 
             // empeche l'achat si - de 2j
-            const nbDiffDays = Math.abs(
-                moment(userDb.lastBuy).diff(moment(), "days"),
-            );
-            if (userDb.lastBuy && nbDiffDays <= 2) {
+            const nbDiffDays = userDb.lastBuy
+                ? moment().diff(moment(userDb.lastBuy), "days", true)
+                : Number.POSITIVE_INFINITY;
+            if (nbDiffDays < 2) {
                 collector.stop();
                 return itr.reply({
                     embeds: [
@@ -168,14 +168,7 @@ async function jeux(interaction, options, showGame = false) {
             }
 
             // ACHETE !
-            buyGame(
-                client,
-                interaction.guildId,
-                author,
-                userDb,
-                vendeur,
-                items,
-            );
+            buyGame(client, interaction, author, userDb, vendeur, items);
 
             // message recap
             const recapEmbed = new EmbedBuilder()
@@ -269,7 +262,7 @@ function createShop(guild, infos, currentIndex = 0) {
     return embed;
 }
 
-async function buyGame(client, guildId, author, acheteurDb, vendeur, info) {
+async function buyGame(client, interaction, author, acheteurDb, vendeur, info) {
     const game = info.game;
     const gameUrlHeader = `https://steamcdn-a.akamaihd.net/steam/apps/${game.appid}/header.jpg`;
     logger.info(
@@ -289,7 +282,7 @@ async function buyGame(client, guildId, author, acheteurDb, vendeur, info) {
     // log 'Acheteur perd montant process.env.MONEY a cause vente'
     createLogs(
         client,
-        guildId,
+        interaction.guildId,
         "Argent perdu",
         `${author} achète **${game.name}** à **${item.price} ${process.env.MONEY}**`,
         `ID vente : ${item.id}`,
@@ -317,9 +310,35 @@ async function buyGame(client, guildId, author, acheteurDb, vendeur, info) {
             *En cas de problème, contactez un admin !*`);
 
     // envoi vendeur, il doit maintenant utilisé /envoi-cle
-    await vendeur.user.send({
-        embeds: [mPembed],
-    });
+    try {
+        await vendeur.user.send({
+            embeds: [mPembed],
+        });
+    } catch (error) {
+        if ([50007, 50278].includes(error.code)) {
+            logger.warn(
+                `DM impossible pour ${vendeur.user.username}. Raison: DM restriction (Erreur Discord ${error.code})`,
+            );
+        } else {
+            logger.error(`Erreur inattendue : ${error}`);
+        }
+
+        // todo cancel la vente automatiquement
+        await interaction.editReply({
+            embeds: [
+                createError(
+                    `<@${vendeur.id}> n'autorise pas les DM, contacter un admin pour annuler la vente.`,
+                ),
+            ],
+        });
+
+        const msg = `<@${vendeur.id}> une action de ta part est nécessaire pour pouvoir effectuer des ventes/achats !\nTu dois autoriser les messages privés provenant du serveur.
+                \n**Pour cela :**
+                1. Ouvre les paramètres du serveur (clics droits sur le serveur). 
+                2. Accèdes à **Paramètre de confidentialité**.
+                3. Actives **Messages privés**.`;
+        await interaction.channel.send(msg);
+    }
 }
 
 exports.jeux = jeux;

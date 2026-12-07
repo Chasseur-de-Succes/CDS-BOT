@@ -152,23 +152,42 @@ async function sendKey(client, vendeur, vendeurDb, item, daKey) {
         const acheteurDb = await UserRepository.findByDiscordUser(acheteur);
 
         // - envoi cle a l'acheteur
-        const kdOembed = new EmbedBuilder()
-            .setTitle("💰 BOUTIQUE - LA CLÉ 💰")
-            .setThumbnail(gameUrlHeader)
-            .setColor(YELLOW)
-            .setDescription(`${vendeur} t'envoie la clé pour le jeu ***${game.name}*** :
+        try {
+            const kdOembed = new EmbedBuilder()
+                .setTitle("💰 BOUTIQUE - LA CLÉ 💰")
+                .setThumbnail(gameUrlHeader)
+                .setColor(YELLOW)
+                .setDescription(`${vendeur} t'envoie la clé pour le jeu ***${game.name}*** :
 
-            ⬇️⬇️⬇️
-            **${daKey}**
-            ⬆️⬆️⬆️
+                ⬇️⬇️⬇️
+                **${daKey}**
+                ⬆️⬆️⬆️
 
-            🙏 Merci d'avoir utilisé CDS Boutique !
-            N'hésitez pas de nouveau à claquer votre pognon dans **2 jours** ! 🤑
-            
-            *En cas de problème, contactez un admin !*`);
-        await acheteur.send({
-            embeds: [kdOembed],
-        });
+                🙏 Merci d'avoir utilisé CDS Boutique !
+                N'hésitez pas de nouveau à claquer votre pognon dans **2 jours** ! 🤑
+                
+                *En cas de problème, contactez un admin !*`);
+            await acheteur.send({
+                embeds: [kdOembed],
+            });
+        } catch (error) {
+            if ([50007, 50278].includes(error.code)) {
+                logger.warn(
+                    `DM impossible pour ${acheteur.displayName}. Raison: DM restriction (Erreur Discord ${error.code})`,
+                );
+            } else {
+                logger.error(`Erreur inattendue : ${error}`);
+            }
+
+            embed
+                .setTitle("⚠️ VENTE ANNULÉE ⚠️")
+                .setDescription(`${acheteur} n'accepte pas les messages privés !
+        
+                    *La vente est annulée, je répète la vente est annulée !*
+                    
+                    **Veuillez réessayer quand l'acheteur aura modifié ses paramètres de confidentialité ou de contacter un admin pour annuler la vente.**`);
+            return embed;
+        }
 
         // maj state
         await GameItemShopRepository.update(item.id, { state: "done" });

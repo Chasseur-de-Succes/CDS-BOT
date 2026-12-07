@@ -16,7 +16,8 @@ const {
 
 const create = async (interaction, options) => {
     const nameGrp = options.get("nom")?.value;
-    const nbMaxMember = options.getInteger("max")?.value; // INTEGER
+    // INTEGER : null si absent, et 0 = illimité (comme /group nb-participant)
+    const nbMaxMember = options.getInteger("max") || null;
     const gameAppid = options.get("jeu")?.value;
     const description = options.get("description")?.value;
     const client = interaction.client;
@@ -25,7 +26,6 @@ const create = async (interaction, options) => {
 
     // test si captain est register
     const captainDb = await UserRepository.findByDiscordUser(captain.user);
-    const nbGrps = await GroupRepository.countOngoingByMember(captainDb);
 
     if (!captainDb) {
         // Si pas dans la BDD
@@ -37,6 +37,8 @@ const create = async (interaction, options) => {
             ],
         });
     }
+
+    const nbGrps = await GroupRepository.countOngoingByMember(captainDb);
 
     if (captainDb.nbWarning >= 3) {
         return interaction.reply({
@@ -125,7 +127,7 @@ const create = async (interaction, options) => {
         ];
 
         // Création du salon
-        const channel = await interaction.guild.channels.create({
+        channel = await interaction.guild.channels.create({
             name: nameGrp,
             type: ChannelType.GuildText,
             parent: category,

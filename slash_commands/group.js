@@ -40,7 +40,10 @@ module.exports = {
                 .addIntegerOption((option) =>
                     option
                         .setName("max")
-                        .setDescription("Nombre max de membres dans le groupe"),
+                        .setMinValue(0)
+                        .setDescription(
+                            "Nombre max de membres dans le groupe (0 = illimité)",
+                        ),
                 )
                 .addStringOption((option) =>
                     option

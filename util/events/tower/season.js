@@ -85,9 +85,9 @@ async function seasonOne(
     const foundIds = matches.map((f) => f.id);
 
     // difference entre la date du premier succès et auj
-    const nbDiffYears = Math.abs(
-        moment(firstUnlock).diff(moment(), "years", true),
-    );
+    const nbDiffYears = firstUnlock
+        ? Math.abs(moment(firstUnlock).diff(moment(), "years", true))
+        : 0;
 
     // pour les embeds
     const infoBonus = {
@@ -109,7 +109,7 @@ async function seasonOne(
         if (msgClue) {
             await Promise.all(
                 newlyFound.map((f) =>
-                    TowerRepository.update(f.id, { found: true }),
+                    TowerRepository.updateClueField(f.id, { found: true }),
                 ),
             );
             newlyFound.forEach((f) => {
@@ -155,7 +155,9 @@ async function seasonOne(
         if (isMonthlyTag) {
             desc += `> -- tag du mois (${tagFound})\n`;
         }
-        const dateFirstUnlock = moment(firstUnlock).format("DD/MM/YYYY");
+        const dateFirstUnlock = firstUnlock
+            ? moment(firstUnlock).format("DD/MM/YYYY")
+            : "date inconnue";
         if (nbDiffYears >= nbYearsBonus) {
             // backlog bonus
             step++;
