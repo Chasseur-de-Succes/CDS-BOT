@@ -1,0 +1,48 @@
+{
+    "SEASONS": {
+        "2": {
+            "ETAGE_PAR_PALIER": 200,
+            "NB_PALIERS": 1,
+            "DAMAGE": 2,
+            "HEAL_CHANCE": 0,
+            "SEUIL_HEURES": 1,
+            "SEUIL_RATIO": 15,
+            "PROXIMITY_MESSAGES": {
+                "0.25": "[Trou] Un léger grattement résonne au loin.. (texte à écrire)",
+                "0.5": "[Trou] Le bruit se rapproche.. (texte à écrire)",
+                "0.75": "[Trou] Quelque chose respire dans le noir.. (texte à écrire)",
+                "0.9": "[Trou] Le sol tremble. Camper Hunter est tout proche.. (texte à écrire)",
+                "0.95": "[Trou] Vous sentez son souffle derrière la paroi.. (texte à écrire)"
+            }
+        }
+    },
+    "MESSAGE": {
+        "2": {
+            "INTRO": "[Trou] Vous descendez dans le Trou.. (texte à écrire)",
+            "FIRST": "En jetant **${gameName}**, ${author} commence à creuser !",
+            "DESCENTE": "En jetant **${gameName}**, ${author} descend plus profondément..",
+            "HIT": "En jetant **${gameName}**, ${author} inflige des dégâts à `Camper Hunter` !",
+            "JOIN_BOSS": "En jetant **${gameName}**, ${author} rejoint le combat contre `Camper Hunter` !",
+            "DEAD_BOSS": "En jetant **${gameName}**, ${author} arrive au fond, mais `Camper Hunter` est déjà vaincu.",
+            "BOSS": {
+                "created": "Le sol cède : `Camper Hunter` apparaît dans un vacarme assourdissant !",
+                "joined": "Vous rejoignez le combat contre `Camper Hunter` !",
+                "killed": "`Camper Hunter` s'effondre. Le Trou est silencieux.. pour l'instant.",
+                "dead": "`Camper Hunter` est déjà vaincu. Le Trou n'est plus qu'un grand silence.",
+                "footer": [
+                    "Il campait depuis longtemps..",
+                    "Le bruit, c'était lui"
+                ]
+            },
+            "END": "`Camper Hunter` est vaincu ! Le Trou est pacifié.. (texte à écrire)",
+            "BAD_ENDING": "Le Trou reste sans fond.. (texte à écrire)",
+            "START_BAD_ENDING": "Personne n'a trouvé le fond du Trou.. (texte à écrire)"
+        }
+    },
+    "PRIVATE_JOKES": [
+        "C'est profond..",
+        "On creuse, on creuse..",
+        "Il fait noir là-dedans"
+    ],
+    "ASCII_NOT_100": "```\n<CDS>\n  o7  🏆❓\n /|\n / \\\n```"
+}

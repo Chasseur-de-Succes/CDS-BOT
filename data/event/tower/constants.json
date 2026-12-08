@@ -242,6 +242,25 @@
                 "237930": "Sqweeb",
                 "22380": "Kekwel"
             }
+        },
+        "2": {
+            "ETAGE_PAR_PALIER": 5,
+            "NB_PALIERS": 5,
+            "DAMAGE": 2,
+            "NB_YEARS_SMALL_BONUS": 5,
+            "NB_YEARS_BONUS": 10,
+            "HEAL_CHANCE": 0.1,
+            "HIDDEN_GAME_APPID": {
+                "489830": "Cyborg",
+                "260230": "Cyborg",
+                "292570": "Tigrou",
+                "851850": "Tigrou",
+                "1634860": "Nanaki",
+                "881020": "Nanaki",
+                "292030": "Sqweeb",
+                "237930": "Sqweeb",
+                "22380": "Kekwel"
+            }
         }
     },
     "ENEMIES": {
@@ -413,6 +432,61 @@
                 "Un stalker a trouvé un médikit. Le Boss passe avant : +1 PV.",
                 "Un stalker a activé un levier clairement marqué “ne pas toucher”. Le Boss récupère +1 PV."
             ]
+        },
+        "2": {
+            "INTRO": "[S2] La Tour est envahie par les tricheurs. En complétant un jeu à 100 %, vous gagnez de l'énergie pour les affronter. (texte à écrire)",
+            "FIRST": "En complétant **${gameName}**, ${author} franchit le premier étage de la Tour !",
+            "ETAGE": "En complétant **${gameName}**, ${author} monte d'un étage !",
+            "HIT": "En complétant **${gameName}**, ${author} inflige des dégâts à `${boss}` !",
+            "JOIN_BOSS": "En complétant **${gameName}**, ${author} arrive au **palier ${palier}** et rejoint le combat contre `${boss}` !",
+            "DEAD_BOSS": "En complétant **${gameName}**, ${author} arrive au **palier ${palier}**, mais `${boss}` est déjà vaincu.",
+            "START_BAD_ENDING": "[S2] La Tour reste silencieuse.. (texte à écrire)",
+            "BAD_ENDING": "[S2] Les tricheurs ont repoussé les joueurs.. (texte à écrire)",
+            "END": "En complétant **${gameName}**, ${author} porte le coup fatal à `SAM-blant`. La Tour est libérée ! (texte à écrire)",
+            "BOSS": [
+                {
+                    "footer": [
+                        "Complice un jour..",
+                        "C'est pas moi, c'est lui"
+                    ],
+                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°1**. `Le Complice` sort de l'ombre !",
+                    "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `Le Complice` !",
+                    "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `Le Complice` !",
+                    "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°1**, mais `Le Complice` est déjà vaincu."
+                },
+                {
+                    "footer": ["Reconnecte-toi..", "C'est un bug, promis"],
+                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°2**. `Le Déconnecté` apparaît dans une lueur instable !",
+                    "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `Le Déconnecté` !",
+                    "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `Le Déconnecté` !",
+                    "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°2**, mais `Le Déconnecté` est déjà vaincu."
+                },
+                {
+                    "footer": ["GG ez", "C'était facile, non ?"],
+                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°3**. `Le Faux Prodige` fanfaronne !",
+                    "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `Le Faux Prodige` !",
+                    "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `Le Faux Prodige` !",
+                    "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°3**, mais `Le Faux Prodige` est déjà vaincu."
+                },
+                {
+                    "footer": ["C'est mon cousin !", "Il a joué à ma place"],
+                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°4**. `L'Alibi Familial` arrive avec toute sa famille !",
+                    "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `L'Alibi Familial` !",
+                    "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `L'Alibi Familial` !",
+                    "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°4**, mais `L'Alibi Familial` est déjà vaincu."
+                },
+                {
+                    "footer": [
+                        "SAM a encore frappé",
+                        "Achievement unlocked: triche"
+                    ],
+                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°5**. `SAM-blant de Gamer` débarque, armé de ses succès truqués !",
+                    "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `SAM-blant de Gamer` !",
+                    "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `SAM-blant de Gamer` !",
+                    "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°5**, mais `SAM-blant de Gamer` est déjà vaincu."
+                }
+            ],
+            "HEAL": ["Le boss récupère des forces.. (texte à écrire)"]
         }
     },
     "PRIVATE_JOKES": [
