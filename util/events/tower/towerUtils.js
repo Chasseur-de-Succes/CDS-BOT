@@ -21,7 +21,7 @@ function getRandomPrivateJokes() {
 /**
  * Vérifie si tous les boss d'une saison sont morts
  * Comportement actuel :
- *  - season = 0 : vérifie l'existence de boss avec hp > 0 (retourne true si aucun vivant).
+ *  - seasons 0, 1, 2 : vérifie l'existence de boss avec hp > 0 (retourne true si aucun vivant).
  *  - autres saisons : retourne false (implémentation future possible).
  * @param {number} season Numéro de la saison
  * @returns {Promise<*|boolean>} True si tous les boss sont morts, sinon false
@@ -30,6 +30,7 @@ async function isAllBossDead(season) {
     switch (season) {
         case 0:
         case 1:
+        case 2:
             return await TowerRepository.isAllBossDead(season);
         default:
             return false;

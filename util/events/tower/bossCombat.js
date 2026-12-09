@@ -1,7 +1,5 @@
 /**
  * Helpers de combat communs à la Tour et au Trou.
- * Les fonctions sont volontairement pures (sauf applyShieldProgress qui patch
- * l'instance du boss) pour être réutilisées par seasonOne, seasonTwo et le Trou.
  */
 
 function normalize(value) {
@@ -302,6 +300,7 @@ async function applyShieldProgress({
     if (!boss?.shieldActive || !shieldType) {
         return {
             broke: false,
+            matched: false,
             shieldCurrent: boss?.shieldCurrent ?? 0,
             shieldActive: !!boss?.shieldActive,
             breakDamage: 0,
@@ -319,6 +318,7 @@ async function applyShieldProgress({
     if (!matches) {
         return {
             broke: false,
+            matched: false,
             shieldCurrent: boss.shieldCurrent ?? 0,
             shieldActive: true,
             breakDamage: 0,
@@ -348,6 +348,7 @@ async function applyShieldProgress({
 
     return {
         broke: wasActive && !shieldActive,
+        matched: true,
         shieldCurrent,
         shieldActive,
         breakDamage,

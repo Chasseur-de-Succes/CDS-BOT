@@ -272,6 +272,30 @@ module.exports = (client) => {
     };
 
     /**
+     * Récupère les succès débloqués par un joueur (avec leur `unlocktime`).
+     * Utilisé par les mécaniques de bouclier de la saison 2
+     * (`ACHIEVEMENT_HOUR_COUNT` notamment).
+     *
+     * @param {String|Number} steamId - Identifiant Steam de l'utilisateur.
+     * @param {Number|String} appid - AppID du jeu Steam.
+     * @returns {Promise<Array<{apiname: string, achieved: number, unlocktime: number}>>}
+     */
+    client.getPlayerAchievements = async (steamId, appid) => {
+        const response = await superagent
+            .get(
+                "http://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/",
+            )
+            .query({
+                key: process.env.STEAM_API_KEY,
+                steamid: steamId,
+                appid: appid,
+            })
+            .ok((res) => res.status < 500);
+
+        return response.body?.playerstats?.achievements ?? [];
+    };
+
+    /**
      *
      */
     client.fetchGame = async (appId, tag, nameTmp, steamClient) => {

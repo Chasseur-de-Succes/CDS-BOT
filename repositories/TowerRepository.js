@@ -35,6 +35,19 @@ class TowerRepository extends BaseRepository {
             .first();
     }
 
+    /**
+     * Récupère la tour d'une saison, qu'elle soit en cours ou terminée.
+     * Utilisé par le Trou, qui réutilise l'indice mensuel de la Tour même
+     * après la fin de cette dernière.
+     */
+    findAnyByGuildIdAndSeason(guildId, season) {
+        return this.Model.query()
+            .where("guildId", guildId)
+            .where("season", season)
+            .orderBy("id", "desc")
+            .first();
+    }
+
     findLatestByGuildId(guildId) {
         return this.Model.query()
             .where("guildId", guildId)

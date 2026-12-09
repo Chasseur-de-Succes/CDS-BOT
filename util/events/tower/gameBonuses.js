@@ -47,10 +47,11 @@ async function fetchGameMetadata(client, appid, { withDetails = false } = {}) {
  * Récupère les métadonnées de succès (globales + schéma).
  * À appeler uniquement si la faiblesse/bouclier du boss en a besoin.
  */
-async function fetchAchievementMetadata(client, appid) {
-    const [globalResponse, schema] = await Promise.all([
+async function fetchAchievementMetadata(client, appid, steamId = null) {
+    const [globalResponse, schema, playerAchievements] = await Promise.all([
         client.getAchievements(appid),
         client.getSchemaForGame(appid),
+        steamId ? client.getPlayerAchievements(steamId, appid) : [],
     ]);
 
     const globalAchievements =
@@ -59,6 +60,7 @@ async function fetchAchievementMetadata(client, appid) {
 
     return {
         globalAchievements,
+        playerAchievements: playerAchievements ?? [],
         achievementNames: achievements.map(
             (achievement) => achievement.displayName ?? achievement.name ?? "",
         ),
