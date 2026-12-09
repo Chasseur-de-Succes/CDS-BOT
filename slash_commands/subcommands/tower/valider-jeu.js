@@ -16,6 +16,9 @@ const {
     isCacaGame,
 } = require("../../../util/events/hole/caca");
 const {
+    resolveValidationRoute,
+} = require("../../../util/events/validationRoute");
+const {
     UserRepository,
     GuildConfigRepository,
     TowerRepository,
@@ -297,14 +300,20 @@ ${ASCII_NOT_100}`,
         );
     };
 
+    const route = resolveValidationRoute({
+        caca,
+        tourAvailable,
+        holeAvailable,
+    });
+
     // Jeu caca : routage direct vers le Trou, sinon refus.
-    if (caca === true) {
-        if (holeAvailable) {
-            await interaction.editReply({
-                content: "💩 Ce jeu tombe directement dans le Trou !",
-            });
-            return validateHole(interaction);
-        }
+    if (route.action === "direct_hole") {
+        await interaction.editReply({
+            content: "💩 Ce jeu tombe directement dans le Trou !",
+        });
+        return validateHole(interaction);
+    }
+    if (route.action === "refuse_caca") {
         return interaction.editReply({
             content:
                 "Ce jeu est un jeu 💩, mais le Trou est terminé.. Il ne peut pas être validé dans la Tour.",
@@ -314,7 +323,7 @@ ${ASCII_NOT_100}`,
     // Boutons selon les cibles disponibles.
     // La Tour est individuelle : on se base sur l'étage du joueur
     const row = new ActionRowBuilder();
-    if (tourAvailable) {
+    if (route.targets.includes("tower")) {
         const towerStat = await TowerStatsRepository.findByUserAndSeason(
             userDb,
             season,
@@ -345,7 +354,7 @@ ${ASCII_NOT_100}`,
                 .setStyle(ButtonStyle.Primary),
         );
     }
-    if (holeAvailable) {
+    if (route.targets.includes("hole")) {
         const holeBoss = hole
             ? await HoleRepository.findCurrentBoss(hole.id, season)
             : null;

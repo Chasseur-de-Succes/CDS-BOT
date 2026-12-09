@@ -149,3 +149,5 @@ async function start(interaction) {
 }
 
 exports.start = start;
+exports.buildTowerBosses = buildTowerBosses;
+exports.buildHoleBosses = buildHoleBosses;

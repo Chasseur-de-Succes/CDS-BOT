@@ -28,6 +28,32 @@ async function isAllBossDead(holeId, season) {
 }
 
 /**
+ * Retourne les messages de proximité dont le seuil est franchi entre
+ * l'ancienne et la nouvelle profondeur collective.
+ *
+ * @param {number} oldDepth
+ * @param {number} newDepth
+ * @param {number} maxDepth
+ * @param {{PROXIMITY_MESSAGES?: Record<string, string>}} config
+ * @returns {Array<{fraction: number, threshold: number, text: string}>}
+ */
+function getCrossedProximityThresholds(oldDepth, newDepth, maxDepth, config) {
+    const messages = config?.PROXIMITY_MESSAGES ?? {};
+
+    return Object.entries(messages)
+        .map(([fraction, text]) => ({
+            fraction: Number(fraction),
+            threshold: Math.floor(Number(fraction) * maxDepth),
+            text,
+        }))
+        .sort((a, b) => a.threshold - b.threshold)
+        .filter(
+            (entry) =>
+                oldDepth < entry.threshold && newDepth >= entry.threshold,
+        );
+}
+
+/**
  * Fin du Trou : clôture la ligne `Hole` en cours et, si annulée, affiche un
  * message de mauvais ending. Idempotent : si le Trou est déjà fermé, on
  * continue sans erreur.
@@ -98,5 +124,6 @@ async function endHole(client, seasonNumber, guildId, cancelled = false) {
 module.exports = {
     displayDepth,
     isAllBossDead,
+    getCrossedProximityThresholds,
     endHole,
 };

@@ -20,7 +20,11 @@ const {
     markMonthlyFieldsFound,
 } = require("../tower/gameBonuses");
 const { computeDamage } = require("../tower/bossCombat");
-const { displayDepth, endHole } = require("./holeUtils");
+const {
+    displayDepth,
+    getCrossedProximityThresholds,
+    endHole,
+} = require("./holeUtils");
 
 function randomJoke() {
     return pickRandom(PRIVATE_JOKES);
@@ -56,19 +60,15 @@ async function sendProximityMessages(
     const channel = client.channels.cache.get(channelId);
     if (!channel) return;
 
-    const messages = config.PROXIMITY_MESSAGES ?? {};
-    const thresholds = Object.entries(messages)
-        .map(([fraction, text]) => ({
-            fraction: Number(fraction),
-            text,
-            threshold: Math.floor(Number(fraction) * maxDepth),
-        }))
-        .sort((a, b) => a.threshold - b.threshold);
+    const crossed = getCrossedProximityThresholds(
+        oldDepth,
+        newDepth,
+        maxDepth,
+        config,
+    );
 
-    for (const entry of thresholds) {
-        if (oldDepth < entry.threshold && newDepth >= entry.threshold) {
-            await channel.send({ content: entry.text });
-        }
+    for (const entry of crossed) {
+        await channel.send({ content: entry.text });
     }
 }
 

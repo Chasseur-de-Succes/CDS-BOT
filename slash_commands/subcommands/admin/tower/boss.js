@@ -301,3 +301,5 @@ async function boss(interaction, options) {
 
 exports.boss = boss;
 exports.EDITABLE_FIELDS = EDITABLE_FIELDS;
+exports.parseBoolean = parseBoolean;
+exports.parseNullableString = parseNullableString;
