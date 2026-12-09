@@ -1,0 +1,293 @@
+const moment = require("moment");
+const { EmbedBuilder } = require("discord.js");
+const { SEASONS } = require("../../../data/event/tower/constants.json");
+const { TowerRepository } = require("../../../repositories");
+
+/**
+ * Récupère les métadonnées Steam utiles aux bonus, faiblesses et boucliers.
+ *
+ * `withDetails` évite un appel supplémentaire à getAppDetails pour la saison 1,
+ * qui n'a besoin que des genres et des tags.
+ */
+async function fetchGameMetadata(client, appid, { withDetails = false } = {}) {
+    const [genres, tags] = await Promise.all([
+        client.fetchAppGenres(appid),
+        client.fetchTags(appid),
+    ]);
+
+    let appDetails = null;
+    if (withDetails) {
+        const response = await client.getAppDetails(appid);
+        appDetails = response?.body?.[appid]?.data ?? null;
+    }
+
+    return {
+        genres: genres ?? [],
+        tags: tags ?? [],
+        appDetails,
+        name: appDetails?.name ?? "",
+        publishers: appDetails?.publishers ?? [],
+        developers: appDetails?.developers ?? [],
+        languages: (appDetails?.supported_languages ?? "")
+            .split(",")
+            .map((language) => language.trim())
+            .filter(Boolean),
+        releaseDate: appDetails?.release_date?.date ?? null,
+        releaseYear: appDetails?.release_date?.date
+            ? Number(appDetails.release_date.date.slice(-4))
+            : null,
+        metacritic: appDetails?.metacritic?.score ?? null,
+        achievementsTotal: appDetails?.achievements?.total ?? 0,
+        shortDescription: appDetails?.short_description ?? "",
+        categories: appDetails?.categories ?? [],
+    };
+}
+
+/**
+ * Récupère les métadonnées de succès (globales + schéma).
+ * À appeler uniquement si la faiblesse/bouclier du boss en a besoin.
+ */
+async function fetchAchievementMetadata(client, appid) {
+    const [globalResponse, schema] = await Promise.all([
+        client.getAchievements(appid),
+        client.getSchemaForGame(appid),
+    ]);
+
+    const globalAchievements =
+        globalResponse?.body?.achievementpercentages?.achievements ?? [];
+    const achievements = schema?.availableGameStats?.achievements ?? [];
+
+    return {
+        globalAchievements,
+        achievementNames: achievements.map(
+            (achievement) => achievement.displayName ?? achievement.name ?? "",
+        ),
+        hasRareAchievement: globalAchievements.some(
+            (achievement) => Number(achievement.percent) < 1,
+        ),
+    };
+}
+
+/**
+ * Calcule les correspondances entre les champs mensuels et les genres/tags
+ * du jeu, dans l'ordre Steam (genres d'abord, puis tags).
+ */
+function computeMonthlyBonuses(monthlyFields = [], genres = [], tags = []) {
+    const genreOrder = new Map(genres.map((genre, index) => [genre.id, index]));
+    const tagOrder = new Map(tags.map((tag, index) => [tag.tagId, index]));
+    const rank = (field) =>
+        (field.type === "genre"
+            ? genreOrder.get(field.value)
+            : tagOrder.get(field.value)) ?? 0;
+
+    const matches = monthlyFields
+        .filter((field) =>
+            (field.type === "genre" ? genreOrder : tagOrder).has(field.value),
+        )
+        .sort((a, b) =>
+            a.type !== b.type
+                ? a.type === "genre"
+                    ? -1
+                    : 1
+                : rank(a) - rank(b),
+        );
+
+    const genresFoundArr = matches
+        .filter((field) => field.type === "genre")
+        .map((field) => field.name);
+    const tagsFoundArr = matches
+        .filter((field) => field.type === "tag")
+        .map((field) => field.name);
+
+    return {
+        matches,
+        genresFoundArr,
+        tagsFoundArr,
+        isMonthlyGenre: genresFoundArr.length > 0,
+        isMonthlyTag: tagsFoundArr.length > 0,
+        genresFound: genresFoundArr.join(", "),
+        tagFound: tagsFoundArr.join(", "),
+        foundIds: matches.map((field) => field.id),
+    };
+}
+
+function computeHiddenBonus(appid, season) {
+    const seasonConfig = SEASONS[String(season)] ?? {};
+    const hiddenMap = seasonConfig.HIDDEN_GAME_APPID;
+    const appidStr = String(appid);
+
+    return {
+        isHiddenApp: !!hiddenMap && Object.hasOwn(hiddenMap, appidStr),
+        hiddenMap,
+        appidStr,
+    };
+}
+
+function computeBacklogBonus(firstUnlock, season) {
+    const seasonConfig = SEASONS[String(season)] ?? {};
+    const nbYearsSmallBonus =
+        process.env.NB_YEARS_SMALL_BONUS || seasonConfig.NB_YEARS_SMALL_BONUS;
+    const nbYearsBonus =
+        process.env.NB_YEARS_BONUS || seasonConfig.NB_YEARS_BONUS;
+    const nbDiffYears = firstUnlock
+        ? Math.abs(moment(firstUnlock).diff(moment(), "years", true))
+        : 0;
+
+    return { nbDiffYears, nbYearsSmallBonus, nbYearsBonus };
+}
+
+/**
+ * Calcule tous les bonus d'un jeu validé :
+ * - jeu caché ;
+ * - genre/tag du mois ;
+ * - backlog.
+ *
+ * @returns {Promise<{
+ *   step: number,
+ *   dmgBonus: number,
+ *   infoBonus: object,
+ *   bonusLog: string,
+ *   monthlyFields: object[],
+ *   matches: object[],
+ *   isHiddenApp: boolean,
+ *   isMonthlyGenre: boolean,
+ *   isMonthlyTag: boolean,
+ *   metadata: object,
+ *   monthly: object,
+ *   backlog: object,
+ * }>}
+ */
+async function computeGameBonuses({
+    client,
+    appid,
+    firstUnlock,
+    season,
+    tower,
+    withDetails = false,
+}) {
+    const hidden = computeHiddenBonus(appid, season);
+    const metadata = await fetchGameMetadata(client, appid, { withDetails });
+    const monthlyFields = await TowerRepository.findMonthlyFields(
+        tower?.msgClueId,
+    );
+    const monthly = computeMonthlyBonuses(
+        monthlyFields,
+        metadata.genres,
+        metadata.tags,
+    );
+    const backlog = computeBacklogBonus(firstUnlock, season);
+
+    const infoBonus = {
+        isHiddenApp: hidden.isHiddenApp,
+        genresFound: monthly.genresFound,
+        tagFound: monthly.tagFound,
+    };
+
+    let step = 1;
+    let dmgBonus = 0;
+    let bonusLog = "";
+
+    if (
+        hidden.isHiddenApp ||
+        monthly.isMonthlyGenre ||
+        monthly.isMonthlyTag ||
+        backlog.nbDiffYears >= backlog.nbYearsSmallBonus
+    ) {
+        step++;
+
+        if (hidden.isHiddenApp) {
+            bonusLog = `> -- jeu caché de \`${hidden.hiddenMap[hidden.appidStr]})\n`;
+        }
+        if (monthly.isMonthlyGenre) {
+            bonusLog += `> -- genre du mois (${monthly.genresFound})\n`;
+        }
+        if (monthly.isMonthlyTag) {
+            bonusLog += `> -- tag du mois (${monthly.tagFound})\n`;
+        }
+
+        const dateFirstUnlock = firstUnlock
+            ? moment(firstUnlock).format("DD/MM/YYYY")
+            : "date inconnue";
+        if (backlog.nbDiffYears >= backlog.nbYearsBonus) {
+            step++;
+            bonusLog += `> -- 1er succès il y a DÉJÀ ${backlog.nbYearsBonus} ans !\n`;
+            infoBonus.nbYearsBonus = backlog.nbYearsBonus;
+            infoBonus.dateFirstUnlock = dateFirstUnlock;
+        } else if (backlog.nbDiffYears >= backlog.nbYearsSmallBonus) {
+            bonusLog += `> -- 1er succès il y a déjà ${backlog.nbYearsSmallBonus} ans !\n`;
+            infoBonus.nbYearsBonus = backlog.nbYearsSmallBonus;
+            infoBonus.dateFirstUnlock = dateFirstUnlock;
+        }
+
+        if (
+            hidden.isHiddenApp ||
+            monthly.isMonthlyGenre ||
+            monthly.isMonthlyTag
+        ) {
+            dmgBonus = 1;
+        }
+    }
+
+    return {
+        step,
+        dmgBonus,
+        infoBonus,
+        bonusLog,
+        monthlyFields,
+        matches: monthly.matches,
+        isHiddenApp: hidden.isHiddenApp,
+        isMonthlyGenre: monthly.isMonthlyGenre,
+        isMonthlyTag: monthly.isMonthlyTag,
+        metadata,
+        monthly,
+        backlog,
+    };
+}
+
+/**
+ * Met à jour le message d'indice mensuel quand un genre/tag vient d'être trouvé.
+ */
+async function markMonthlyFieldsFound(
+    client,
+    eventChannelId,
+    monthlyFields,
+    matches,
+) {
+    const idMsg = monthlyFields[0]?.idMsg;
+    const newlyFound = matches.filter((field) => !field.found);
+
+    if (matches.length === 0 || !idMsg || newlyFound.length === 0) return;
+
+    const msgClue = await client.channels.cache
+        .get(eventChannelId)
+        .messages.fetch(idMsg)
+        .catch(() => null);
+
+    if (!msgClue) return;
+
+    await Promise.all(
+        newlyFound.map((field) =>
+            TowerRepository.updateClueField(field.id, { found: true }),
+        ),
+    );
+    newlyFound.forEach((field) => {
+        field.found = true;
+    });
+
+    const newEmbed = EmbedBuilder.from(msgClue.embeds[0]).setFields(
+        monthlyFields.map((field) => ({
+            name: field.found ? field.name : "???",
+            value: field.found ? field.name : "???",
+            inline: true,
+        })),
+    );
+    await msgClue.edit({ embeds: [newEmbed] });
+}
+
+module.exports = {
+    fetchGameMetadata,
+    fetchAchievementMetadata,
+    computeMonthlyBonuses,
+    computeGameBonuses,
+    markMonthlyFieldsFound,
+};

@@ -8,6 +8,7 @@ const {
     TowerRepository,
     GuildConfigRepository,
 } = require("../../../repositories");
+const { displayHealth } = require("../common/health");
 
 /**
  * Récupère une private joke aléatoire à partir de la liste définie dans les constantes
@@ -15,33 +16,6 @@ const {
  */
 function getRandomPrivateJokes() {
     return PRIVATE_JOKES[Math.floor(Math.random() * PRIVATE_JOKES.length)];
-}
-
-/**
- * Affiche la barre de vie du boss avec des émojis colorés en fonction de son pourcentage de vie
- * @param {{hp: number, maxHp: number}} boss - Boss dont on veut afficher la vie (doit avoir les propriétés hp et maxHp)
- * @returns {string} Chaîne d'émojis représentant la barre de vie
- */
-function displayHealth(boss) {
-    const totalHP = 5;
-    const filledRatio = (boss.hp / boss.maxHp) * totalHP; // Ratio de cases pleines
-    const filledHP = Math.floor(filledRatio); // Cases totalement remplies (arrondi inférieur)
-    const hasIntermediate = filledRatio > filledHP; // Vérifie s'il reste une fraction pour une case intermédiaire
-    const emptyHP = totalHP - filledHP - (hasIntermediate ? 1 : 0); // Cases vides
-
-    // Sélection des émojis de couleur selon le ratio de vie
-    let filledEmoji = "🟩"; // Par défaut, plein de vie
-    if (boss.hp / boss.maxHp <= 0.3) {
-        filledEmoji = "🟥"; // Faible santé
-    } else if (boss.hp / boss.maxHp <= 0.6) {
-        filledEmoji = "🟨"; // Santé moyenne
-    }
-    const intermediateEmoji = "🟧"; // Émoji intermédiaire
-    const emptyEmoji = "⬜"; // Cases vides plus douces
-
-    return `${filledEmoji.repeat(filledHP)}${
-        hasIntermediate ? intermediateEmoji : ""
-    }${emptyEmoji.repeat(emptyHP)}`;
 }
 
 /**

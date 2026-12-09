@@ -1,4 +1,4 @@
-const { createEmbed, createLogs } = require("../../envoiMsg");
+const { createLogs } = require("../../envoiMsg");
 const {
     SEASONS,
     ENEMIES,
@@ -10,14 +10,15 @@ const {
     endSeason,
     healBoss,
 } = require("./towerUtils");
-const { AttachmentBuilder, EmbedBuilder } = require("discord.js");
+const { AttachmentBuilder } = require("discord.js");
 const { NEW_SALON } = require("../../constants");
-const moment = require("moment");
 const {
     GuildConfigRepository,
     TowerRepository,
     TowerStatsRepository,
 } = require("../../../repositories");
+const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
+const { computeGameBonuses, markMonthlyFieldsFound } = require("./gameBonuses");
 
 async function seasonOne(
     client,
@@ -35,151 +36,46 @@ async function seasonOne(
         NEW_SALON.EVENT_TOWER,
     );
 
-    // si jeu caché donné par les admins
-    const hiddenMap = SEASONS["1"].HIDDEN_GAME_APPID;
-    const appidStr = String(appid);
-    const isHiddenApp =
-        hiddenMap && Object.prototype.hasOwnProperty.call(hiddenMap, appidStr);
-
-    // récupère les genres/tags
-    const genres = await client.fetchAppGenres(appid);
-    const tags = await client.fetchTags(appid);
-
     // 1 requête PG : la tour en cours + les fields du mois + l'id du message épinglé
     const tower = await TowerRepository.findByGuildIdAndStarted(guildId);
-    const monthFields = await TowerRepository.findMonthlyFields(
-        tower?.msgClueId,
-    );
 
-    const genreOrder = new Map(genres.map((g, i) => [g.id, i]));
-    const tagOrder = new Map(tags.map((t, i) => [t.tagId, i]));
-    const rank = (f) =>
-        (f.type === "genre"
-            ? genreOrder.get(f.value)
-            : tagOrder.get(f.value)) ?? 0;
+    const bonuses = await computeGameBonuses({
+        client,
+        appid,
+        firstUnlock,
+        season: 1,
+        tower,
+    });
 
-    // genres d'abord, puis tags, dans l'ordre Steam
-    const matches = monthFields
-        .filter((f) =>
-            (f.type === "genre" ? genreOrder : tagOrder).has(f.value),
-        )
-        .sort((a, b) =>
-            a.type !== b.type
-                ? a.type === "genre"
-                    ? -1
-                    : 1
-                : rank(a) - rank(b),
-        );
-
-    const genresFoundArr = matches
-        .filter((f) => f.type === "genre")
-        .map((f) => f.name);
-    const tagsFoundArr = matches
-        .filter((f) => f.type === "tag")
-        .map((f) => f.name);
-
-    const isMonthlyGenre = genresFoundArr.length > 0;
-    const genresFound = genresFoundArr.join(", ");
-    const isMonthlyTag = tagsFoundArr.length > 0;
-    const tagFound = tagsFoundArr.join(", ");
-    const foundIds = matches.map((f) => f.id);
-
-    // difference entre la date du premier succès et auj
-    const nbDiffYears = firstUnlock
-        ? Math.abs(moment(firstUnlock).diff(moment(), "years", true))
-        : 0;
-
-    // pour les embeds
-    const infoBonus = {
+    const {
+        infoBonus,
         isHiddenApp,
-        genresFound,
-        tagFound,
-    };
+        isMonthlyGenre,
+        isMonthlyTag,
+        monthlyFields,
+        matches,
+    } = bonuses;
+    let step = bonuses.step;
+    const dmgBonus = bonuses.dmgBonus;
 
-    // si tag/genre du mois, on maj le message "indice"
-    const idMsg = monthFields[0]?.idMsg;
-    const newlyFound = matches.filter((f) => !f.found);
-
-    if (foundIds.length > 0 && idMsg && newlyFound.length > 0) {
-        const msgClue = await client.channels.cache
-            .get(eventChannelId)
-            .messages.fetch(idMsg)
-            .catch(() => null);
-
-        if (msgClue) {
-            await Promise.all(
-                newlyFound.map((f) =>
-                    TowerRepository.updateClueField(f.id, { found: true }),
-                ),
-            );
-            newlyFound.forEach((f) => {
-                f.found = true;
-            });
-
-            // 1 seule édition du message au lieu d'une par field
-            const newEmbed = EmbedBuilder.from(msgClue.embeds[0]).setFields(
-                monthFields.map((f) => ({
-                    name: f.found ? f.name : "???",
-                    value: f.found ? f.name : "???",
-                    inline: true,
-                })),
-            );
-            await msgClue.edit({ embeds: [newEmbed] });
-        }
-    }
-
-    // par défaut, on monte d'un étage
-    let step = 1;
-    // si jeu caché / tag du mois / backlog, on monte d'un étage supplémentaire
-    const nbYearsSmallBonus =
-        process.env.NB_YEARS_SMALL_BONUS || SEASONS["1"].NB_YEARS_SMALL_BONUS;
-    const nbYearsBonus =
-        process.env.NB_YEARS_BONUS || SEASONS["1"].NB_YEARS_BONUS;
-    if (
-        isHiddenApp ||
-        isMonthlyGenre ||
-        isMonthlyTag ||
-        nbDiffYears >= nbYearsSmallBonus
-    ) {
-        // par defaut 1 bonus
-        step++;
-
-        // log bonus
-        let desc = "";
-        if (isHiddenApp) {
-            desc = `> -- jeu caché de \`${hiddenMap[appidStr]})\`\n`;
-        }
-        if (isMonthlyGenre) {
-            desc += `> -- genre du mois (${genresFound})\n`;
-        }
-        if (isMonthlyTag) {
-            desc += `> -- tag du mois (${tagFound})\n`;
-        }
-        const dateFirstUnlock = firstUnlock
-            ? moment(firstUnlock).format("DD/MM/YYYY")
-            : "date inconnue";
-        if (nbDiffYears >= nbYearsBonus) {
-            // backlog bonus
-            step++;
-            desc += `> -- 1er succès il y a DÉJÀ ${nbYearsBonus} ans !\n`;
-            // ajout dans infoBonus
-            infoBonus.nbYearsBonus = nbYearsBonus;
-            infoBonus.dateFirstUnlock = dateFirstUnlock;
-        } else if (nbDiffYears >= nbYearsSmallBonus) {
-            desc += `> -- 1er succès il y a déjà ${nbYearsSmallBonus} ans !\n`;
-            // ajout dans infoBonus
-            infoBonus.nbYearsBonus = nbYearsSmallBonus;
-            infoBonus.dateFirstUnlock = dateFirstUnlock;
-        }
+    if (bonuses.bonusLog) {
         await createLogs(
             client,
             guildId,
             `🗼 - Bonus validé`,
-            desc,
+            bonuses.bonusLog,
             "",
             "#DC8514",
         );
     }
+
+    // si tag/genre du mois, on maj le message "indice"
+    await markMonthlyFieldsFound(
+        client,
+        eventChannelId,
+        monthlyFields,
+        matches,
+    );
 
     // récup info tower de l'user
     let towerStat = await TowerStatsRepository.findByUserAndSeason(userDb, 1);
@@ -422,9 +318,7 @@ async function seasonOne(
     // Mettre à jour les dégâts infligés et enregistrer
     let dmg = process.env.DAMAGE || SEASONS["1"].DAMAGE;
     // si jeu caché ou tag du mois, dommage bonus
-    if (isHiddenApp || isMonthlyGenre || isMonthlyTag) {
-        dmg++;
-    }
+    dmg += dmgBonus;
 
     // si aucun tag ni genre du mois n'a été trouvé, il y a une petite chance que le jeu soigne le boss au lieu de le blesser.
     const HEAL_CHANCE =
@@ -607,58 +501,9 @@ async function seasonOne(
     }
 }
 
-function initDesc(desc, gameName = "", author = "", boss = "", palier = "") {
-    return desc
-        .replace(/\${gameName}/g, gameName)
-        .replace(/\${author}/g, author)
-        .replace(/\${boss}/g, boss)
-        .replace(/\${palier}/g, palier);
-}
-
-function initEmbed(title, url, desc, color, footer, infoBonus) {
-    const embed = createEmbed({
-        title: title,
-        url: url,
-        desc: desc,
-        color: color,
-        footer: {
-            text: footer,
-        },
-    });
-    if (infoBonus.isHiddenApp) {
-        embed.addFields({
-            name: "🎯 Bonus caché !",
-            value: "Tu as complété un jeu caché par les admins !",
-            inline: true,
-        });
-    }
-    if (infoBonus.genresFound) {
-        embed.addFields({
-            name: "📚 Genre du mois !",
-            value: `Un petit bonus car ton jeu correspond au **genre** : \`${infoBonus.genresFound}\` !`,
-            inline: true,
-        });
-    }
-    if (infoBonus.tagFound) {
-        embed.addFields({
-            name: "🏷️ Tag du mois !",
-            value: `Un petit bonus car ton jeu correspond au **tag** : \`${infoBonus.tagFound}\` !`,
-            inline: true,
-        });
-    }
-    if (infoBonus.nbYearsBonus) {
-        embed.addFields({
-            name: "⏳ Backlog bonus !",
-            value: `Ton premier succès date du \`${infoBonus.dateFirstUnlock}\`, soit il y a plus de \`${infoBonus.nbYearsBonus}\` ans ! 👴`,
-            inline: true,
-        });
-    }
-    return embed;
-}
-
 function randomFooter(bossIndex) {
     const footers = MESSAGE["1"].BOSS[bossIndex].footer;
-    return footers[Math.floor(Math.random() * footers.length)];
+    return pickRandom(footers);
 }
 
 function randomHealDesc() {
