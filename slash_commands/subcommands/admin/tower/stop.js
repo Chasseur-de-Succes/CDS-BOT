@@ -1,26 +1,41 @@
 const { endSeason } = require("../../../../util/events/tower/towerUtils");
-const { TowerRepository } = require("../../../../repositories");
+const { endHole } = require("../../../../util/events/hole/holeUtils");
+const { TowerRepository, HoleRepository } = require("../../../../repositories");
 
 async function stop(interaction) {
     // tour en cours (started = true)
     const currentTower = await TowerRepository.findCurrentSeason(
         interaction.guildId,
     );
+    const currentHole = await HoleRepository.findCurrentSeason(
+        interaction.guildId,
+    );
 
     // si déjà stop, on skip
-    if (!currentTower) {
+    if (!currentTower && !currentHole) {
         return await interaction.reply({
             content: "Évènement déjà arrêté !",
         });
     }
     logger.info(".. arrêt event tower");
 
-    await endSeason(
-        interaction.client,
-        currentTower.season,
-        interaction.guildId,
-        true,
-    );
+    // Les deux fins sont idempotentes ; on ne ferme que ce qui est ouvert.
+    if (currentTower) {
+        await endSeason(
+            interaction.client,
+            currentTower.season,
+            interaction.guildId,
+            true,
+        );
+    }
+    if (currentHole) {
+        await endHole(
+            interaction.client,
+            currentHole.season,
+            interaction.guildId,
+            true,
+        );
+    }
 
     return await interaction.reply({ content: "Évènement arrêté !" });
 }

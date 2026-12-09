@@ -1,5 +1,57 @@
 const { createLogs } = require("../../../../util/envoiMsg");
-const { TowerRepository } = require("../../../../repositories");
+const { EmbedBuilder } = require("discord.js");
+const { NEW_SALON } = require("../../../../util/constants");
+const {
+    TowerRepository,
+    GuildConfigRepository,
+} = require("../../../../repositories");
+const {
+    Tower,
+    TowerBoss,
+    Hole,
+    HoleBoss,
+} = require("../../../../models/objection");
+const TOWER_BOSSES = require("../../../../data/event/tower/bosses");
+const HOLE_BOSSES = require("../../../../data/event/hole/bosses");
+const { MESSAGE } = require("../../../../data/event/tower/constants.json");
+
+function buildTowerBosses(towerId, season, definitions) {
+    return definitions.map((boss, index) => ({
+        towerId,
+        season,
+        name: boss.name,
+        hp: boss.hp,
+        maxHp: boss.hp,
+        hidden: false,
+        order: boss.order ?? index,
+        isDiscovered: false,
+        slug: boss.slug ?? null,
+        weaknessType: boss.weakness?.type ?? null,
+        weaknessValue:
+            boss.weakness?.value != null ? String(boss.weakness.value) : null,
+        criticalBonus: boss.criticalBonus ?? 2,
+        shieldType: boss.shield?.type ?? null,
+        shieldValue:
+            boss.shield?.value != null ? String(boss.shield.value) : null,
+        shieldThreshold: boss.shield?.threshold ?? 0,
+        shieldCurrent: 0,
+        shieldActive: !!boss.shield?.type,
+        shieldBreakPercent: boss.shield?.breakPercent ?? 0.1,
+    }));
+}
+
+function buildHoleBosses(holeId, season, definitions) {
+    return definitions.map((boss, index) => ({
+        holeId,
+        season,
+        name: boss.name,
+        slug: boss.slug ?? null,
+        hp: boss.hp,
+        maxHp: boss.hp,
+        order: boss.order ?? index,
+        isDiscovered: false,
+    }));
+}
 
 async function start(interaction) {
     const guildId = interaction.guildId;
@@ -18,14 +70,49 @@ async function start(interaction) {
     const latestTower = await TowerRepository.findLatestByGuildId(guildId);
     const season = latestTower ? latestTower.season + 1 : 0;
 
-    await TowerRepository.create({
-        guildId,
-        season,
-        start: new Date(),
-        started: true,
-        finished: false,
+    // Définitions des boss de la saison
+    const towerBosses = TOWER_BOSSES[season];
+    const holeBosses = HOLE_BOSSES[season];
+    if (!Array.isArray(towerBosses) || towerBosses.length === 0) {
+        return await interaction.reply({
+            content: `Aucune définition de boss Tour pour la saison ${season}.. impossible de démarrer.`,
+        });
+    }
+    if (!Array.isArray(holeBosses) || holeBosses.length === 0) {
+        return await interaction.reply({
+            content: `Aucune définition de boss Trou pour la saison ${season}.. impossible de démarrer.`,
+        });
+    }
+
+    // Création des deux événements dans une transaction
+    await Tower.transaction(async (trx) => {
+        const tower = await Tower.query(trx).insert({
+            guildId,
+            season,
+            start: new Date(),
+            started: true,
+            finished: false,
+        });
+
+        await TowerBoss.query(trx).insert(
+            buildTowerBosses(tower.id, season, towerBosses),
+        );
+
+        const hole = await Hole.query(trx).insert({
+            guildId,
+            season,
+            start: new Date(),
+            started: true,
+            finished: false,
+            currentDepth: 0,
+        });
+
+        await HoleBoss.query(trx).insert(
+            buildHoleBosses(hole.id, season, holeBosses),
+        );
     });
 
+    // Logs
     await createLogs(
         interaction.client,
         guildId,
@@ -34,6 +121,29 @@ async function start(interaction) {
         "",
         "#DC8514",
     );
+    await createLogs(
+        interaction.client,
+        guildId,
+        `🕳️ TROU : Saison ${season} commencée ✅`,
+        `Évènement commencé par ${interaction.member} !`,
+        "",
+        "#6B4F2A",
+    );
+
+    // Message d'ouverture dans le salon de l'événement
+    const eventChannelId = await GuildConfigRepository.getChannel(
+        guildId,
+        NEW_SALON.EVENT_TOWER,
+    );
+    const eventChannel = interaction.client.channels.cache.get(eventChannelId);
+    const intro = MESSAGE[String(season)]?.INTRO;
+    if (eventChannel && intro) {
+        const embed = new EmbedBuilder()
+            .setTitle(`🗼 Saison ${season} commencée !`)
+            .setColor("#DC8514")
+            .setDescription(intro);
+        await eventChannel.send({ embeds: [embed] });
+    }
 
     return await interaction.reply({ content: "Événement commencé !" });
 }

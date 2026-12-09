@@ -3,17 +3,34 @@ const {
     createEmbed,
     createLogs,
 } = require("../../../util/envoiMsg");
-const { ASCII_NOT_100 } = require("../../../data/event/tower/constants.json");
+const {
+    ASCII_NOT_100,
+    SEASONS,
+} = require("../../../data/event/tower/constants.json");
 const { NEW_SALON } = require("../../../util/constants");
-const { isAllBossDead } = require("../../../util/events/tower/towerUtils");
 const { seasonOne } = require("../../../util/events/tower/season");
+const { seasonTwo } = require("../../../util/events/tower/seasonTwo");
+const { holeSeason } = require("../../../util/events/hole/season");
+const {
+    getCacaThresholds,
+    isCacaGame,
+} = require("../../../util/events/hole/caca");
 const {
     UserRepository,
     GuildConfigRepository,
     TowerRepository,
     TowerStatsRepository,
+    HoleRepository,
+    HoleStatsRepository,
 } = require("../../../repositories");
-const { EmbedBuilder, MessageFlags } = require("discord.js");
+const {
+    EmbedBuilder,
+    MessageFlags,
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    ComponentType,
+} = require("discord.js");
 
 const validerJeu = async (interaction, options) => {
     const guildId = interaction.guildId;
@@ -28,7 +45,6 @@ const validerJeu = async (interaction, options) => {
     // Récupérer l'utilisateur
     const userDb = await UserRepository.findByDiscordUser(interaction.user);
     if (!userDb) {
-        // Si pas dans la BDD
         return await interaction.editReply({
             embeds: [
                 createError(
@@ -43,7 +59,6 @@ const validerJeu = async (interaction, options) => {
         guildId,
         NEW_SALON.EVENT_TOWER,
     );
-    // Gestion d'erreur si aucun salon n'est défini
     if (!eventChannelId) {
         return interaction.editReply({
             content: `Aucun salon de l'évènement tower n'a été trouvé.`,
@@ -61,9 +76,10 @@ const validerJeu = async (interaction, options) => {
         });
     }
 
-    // si la saison n'a pas encore commencé (à faire manuellement via commande '<préfix>tower start')
+    // Saison : Tour en cours ou Trou en cours (la Tour peut être terminée).
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const season = currentTower?.season;
+    const currentHole = await HoleRepository.findCurrentSeason(guildId);
+    const season = currentTower?.season ?? currentHole?.season;
     if (typeof season === "undefined") {
         logger.info(".. évènement tower pas encore commencé");
         return await interaction.editReply({
@@ -71,7 +87,7 @@ const validerJeu = async (interaction, options) => {
         });
     }
 
-    // si pas encore inscrit
+    // si pas encore inscrit (Tour), et inscription couplée au Trou (S2+)
     const userFound = await TowerStatsRepository.hasUserAndSeason(
         userDb,
         season,
@@ -85,6 +101,9 @@ const validerJeu = async (interaction, options) => {
             ],
         });
     }
+    if (season >= 2) {
+        await HoleStatsRepository.ensureForUser(userDb, season);
+    }
 
     // appid doit être tjs présent
     if (!appid) {
@@ -97,11 +116,19 @@ const validerJeu = async (interaction, options) => {
         });
     }
 
-    // teste si les boss sont en vie, sinon on skip
-    const allBossDead = await isAllBossDead(season);
+    // État des deux événements
+    const towerBossAlive = currentTower
+        ? !(await TowerRepository.isAllBossDead(season))
+        : false;
+    const hole = await HoleRepository.findByGuildIdAndStarted(guildId);
+    const holeBossAlive = hole
+        ? !(await HoleRepository.isAllBossDead(hole.id, season))
+        : false;
+    const tourAvailable = !!currentTower && towerBossAlive;
+    const holeAvailable = !!hole && holeBossAlive;
 
-    if (allBossDead) {
-        logger.info(".. tous les boss sont DEAD ..");
+    if (!tourAvailable && !holeAvailable) {
+        logger.info(".. tous les boss (Tour et Trou) sont DEAD ..");
         return await interaction.editReply({
             content: "L'évènement est terminé ! Revenez peut être plus tard..",
         });
@@ -109,7 +136,7 @@ const validerJeu = async (interaction, options) => {
 
     // récupération des infos des succès sur le jeu sélectionné via Steam
     const steamId = userDb.steamId;
-    // TODO gestion erreur connexion ?
+    const eventStart = currentTower?.start ?? hole?.start;
     const {
         error,
         noAchievements,
@@ -117,37 +144,35 @@ const validerJeu = async (interaction, options) => {
         hasAllAchievements,
         firstUnlock,
         finishedAfterStart,
-    } = await client.hasAllAchievementsAfterDate(
-        steamId,
-        appid,
-        currentTower.start,
-    );
+    } = await client.hasAllAchievementsAfterDate(steamId, appid, eventStart);
 
     if (error) {
         logger.warn(
             `.. erreur lors de la recherche de succès pour l'appid ${appid} :\n${error}`,
         );
-        // Recup nom du jeu, si présent dans la bdd
         return await interaction.editReply({
             content: `${gameName} (${appid}) n'est pas dans ta bibliothèque ou n'a pas de succès..`,
         });
     }
 
     if (noAchievements) {
-        logger.warn(`.. ${error}`);
-        // Recup nom du jeu, si présent dans la bdd
+        logger.warn(`.. ${noAchievements}`);
         return await interaction.editReply({
             content: `${gameName} (${appid}) n'a même pas de succès..`,
         });
     }
 
-    // Vérifier si l'utilisateur a déjà 100% le jeu
-    const hasCompleted = await TowerStatsRepository.hasCompletedGames(
+    // Unicité croisée : un jeu ne peut être validé qu'une fois, Tour ou Trou.
+    const alreadyTower = await TowerStatsRepository.hasCompletedGames(
         userDb,
         season,
         appid,
     );
-    if (hasCompleted) {
+    const alreadyHole =
+        season >= 2
+            ? await HoleStatsRepository.hasCompletedGames(userDb, season, appid)
+            : false;
+    if (alreadyTower || alreadyHole) {
         logger.warn({
             prefix: "TOWER",
             message: `${author.user.tag} 100% ${gameName} (${appid}): déjà fait ..`,
@@ -184,11 +209,25 @@ ${ASCII_NOT_100}`,
         });
     }
 
-    if (hasAllAchievements) {
-        await TowerStatsRepository.completeGames(userDb, season, appid);
+    // Détection « caca » (saison 2+ uniquement)
+    let caca = null;
+    if (season >= 2) {
+        const thresholds = getCacaThresholds(season);
+        const [playtime, appDetails] = await Promise.all([
+            client.getPlaytime(steamId, appid),
+            client.getAppDetails(appid),
+        ]);
+        const nbAchievements =
+            appDetails?.body?.[appid]?.data?.achievements?.total ?? 0;
+        caca = isCacaGame({
+            nbAchievements,
+            playtimeMinutes: playtime?.playtimeMinutes,
+            ...thresholds,
+        });
+    }
 
-        // logs
-        await createLogs(
+    const logValidation = () =>
+        createLogs(
             client,
             guildId,
             `🗼 TOWER [${season}] : Nouveau jeu validé`,
@@ -197,52 +236,166 @@ ${ASCII_NOT_100}`,
             "#DC8514",
         );
 
-        // fonctionnement différent en fonction de la saison
-        switch (season) {
-            // Saison 0 : Tour à 20 étages, avec 2 boss dont un caché
-            case 0:
-                // obsolète suite au passage vers PostGre, saison déjà passé donc on a skip
-                return interaction.editReply({
-                    embeds: [
-                        new EmbedBuilder()
-                            .setTitle("🏆 Saison 0")
-                            .setDescription(
-                                "Cette saison ne fonctionne plus actuellement !",
-                            )
-                            .setColor("#ff0000"),
-                    ],
-                    flags: MessageFlags.Ephemeral,
-                });
-            // Saison 1 : Tour à 4 paliers, avec un boss à chaque palier (admin CDS)
-            case 1:
-                return seasonOne(
-                    client,
-                    guildId,
-                    interaction,
-                    userDb,
-                    author,
-                    gameName,
-                    appid,
-                    firstUnlock,
-                );
+    const validateTower = async (replyInteraction) => {
+        // Saison 0 : obsolète depuis le passage à PostGre
+        if (season === 0) {
+            return replyInteraction.editReply({
+                embeds: [
+                    new EmbedBuilder()
+                        .setTitle("🏆 Saison 0")
+                        .setDescription(
+                            "Cette saison ne fonctionne plus actuellement !",
+                        )
+                        .setColor("#ff0000"),
+                ],
+                flags: MessageFlags.Ephemeral,
+            });
         }
-        // TODO Saison N+2 : Participant réparti en plusieurs équipes (2 ou 3), 2/3 tour à X étages, un boss différent pour chaque équipe -> a réfléchir
+
+        await TowerStatsRepository.completeGames(userDb, season, appid);
+        await logValidation();
+
+        // Saison 1 : Tour à 4 paliers
+        if (season === 1) {
+            return seasonOne(
+                client,
+                guildId,
+                replyInteraction,
+                userDb,
+                author,
+                gameName,
+                appid,
+                firstUnlock,
+            );
+        }
+
+        // Saison 2+ : Tour à 5 boss avec faiblesses/boucliers
+        return seasonTwo(
+            client,
+            guildId,
+            replyInteraction,
+            userDb,
+            author,
+            gameName,
+            appid,
+            firstUnlock,
+        );
+    };
+
+    const validateHole = async (replyInteraction) => {
+        await HoleStatsRepository.completeGames(userDb, season, appid);
+        await logValidation();
+        return holeSeason(
+            client,
+            guildId,
+            replyInteraction,
+            userDb,
+            author,
+            gameName,
+            appid,
+            firstUnlock,
+        );
+    };
+
+    // Jeu caca : routage direct vers le Trou, sinon refus.
+    if (caca === true) {
+        if (holeAvailable) {
+            await interaction.editReply({
+                content: "💩 Ce jeu tombe directement dans le Trou !",
+            });
+            return validateHole(interaction);
+        }
+        return interaction.editReply({
+            content:
+                "Ce jeu est un jeu 💩, mais le Trou est terminé.. Il ne peut pas être validé dans la Tour.",
+        });
     }
 
-    // TODO a revoir
-    return interaction.editReply({
-        embeds: [
-            createEmbed({
-                title: `🛑 Tu n'as pas encore complété ${gameName}..`,
-                url: `https://store.steampowered.com/app/${appid}/`,
-                desc: `Il semblerait que tu n'es pas eu tous les succès de **${gameName}**..
-${ASCII_NOT_100}`,
-                color: "#0019ff",
-                footer: {
-                    text: "C'est une erreur ? Oups.. contacte un admin !",
-                },
-            }),
-        ],
+    // Boutons selon les cibles disponibles.
+    // La Tour est individuelle : on se base sur l'étage du joueur
+    const row = new ActionRowBuilder();
+    if (tourAvailable) {
+        const towerStat = await TowerStatsRepository.findByUserAndSeason(
+            userDb,
+            season,
+        );
+        const etageParPalier = SEASONS[String(season)]?.ETAGE_PAR_PALIER ?? 5;
+        const playerFloor = towerStat?.currentFloor ?? 0;
+        let playerAtBoss = false;
+        if (playerFloor > 0 && playerFloor % etageParPalier === 0) {
+            const bossOrder = playerFloor / etageParPalier - 1;
+            const playerBoss = await TowerRepository.findBoss(
+                currentTower.id,
+                season,
+                bossOrder,
+            );
+            playerAtBoss = !!playerBoss && playerBoss.hp > 0;
+        }
+
+        row.addComponents(
+            new ButtonBuilder()
+                .setCustomId("tower_validate")
+                .setLabel(
+                    playerAtBoss
+                        ? "⚔️ Attaquer le boss (tour)"
+                        : "⬆️ Grimper la tour",
+                )
+                .setStyle(ButtonStyle.Primary),
+        );
+    }
+    if (holeAvailable) {
+        const holeBoss = hole
+            ? await HoleRepository.findCurrentBoss(hole.id, season)
+            : null;
+        row.addComponents(
+            new ButtonBuilder()
+                .setCustomId("hole_validate")
+                .setLabel(
+                    holeBoss
+                        ? "⚔️ Attaquer Camper Hunter"
+                        : "🕳️ Jeter dans le trou",
+                )
+                .setStyle(ButtonStyle.Secondary),
+        );
+    }
+
+    const response = await interaction.editReply({
+        content: "Où veux-tu valider ce jeu ?",
+        components: [row],
+    });
+
+    let handled = false;
+    const collector = response.createMessageComponentCollector({
+        componentType: ComponentType.Button,
+        time: 60_000,
+        filter: (i) => i.user.id === interaction.user.id,
+    });
+
+    collector.on("collect", async (i) => {
+        if (handled) return;
+        handled = true;
+        collector.stop("handled");
+
+        // Accuse réception du clic, puis édite le message via le composant.
+        await i.deferUpdate();
+
+        if (i.customId === "tower_validate") {
+            await validateTower(i);
+        } else if (i.customId === "hole_validate") {
+            await validateHole(i);
+        }
+    });
+
+    collector.on("end", async (_collected, reason) => {
+        if (handled) return;
+        if (reason === "time") {
+            await interaction
+                .editReply({
+                    content: "⏱️ Temps écoulé : aucune validation effectuée.",
+                    components: [],
+                })
+                .catch(() => {});
+        }
     });
 };
 

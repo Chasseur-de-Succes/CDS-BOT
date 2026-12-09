@@ -7,6 +7,8 @@ const {
     UserRepository,
     TowerRepository,
     TowerStatsRepository,
+    HoleRepository,
+    HoleStatsRepository,
 } = require("../../../repositories");
 
 const inscription = async (interaction, options) => {
@@ -41,8 +43,10 @@ const inscription = async (interaction, options) => {
         });
     }
 
+    // Saison : Tour en cours ou Trou en cours (la Tour peut être terminée).
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const season = currentTower.season;
+    const currentHole = await HoleRepository.findCurrentSeason(guildId);
+    const season = currentTower?.season ?? currentHole?.season;
 
     // si la saison n'a pas encore commencé (à faire manuellement via commande '/admin tower start')
     if (typeof season === "undefined") {
@@ -52,12 +56,15 @@ const inscription = async (interaction, options) => {
         });
     }
 
-    // si déjà inscrit
+    // si déjà inscrit : on s'assure quand même que l'inscription au Trou existe
     const userFound = await TowerStatsRepository.hasUserAndSeason(
         userDb,
         season,
     );
     if (userFound) {
+        if (season >= 2) {
+            await HoleStatsRepository.ensureForUser(userDb, season);
+        }
         return await interaction.reply({
             content: "Tu es déjà inscrit !",
             flags: MessageFlags.Ephemeral,
@@ -86,6 +93,11 @@ const inscription = async (interaction, options) => {
         startDate: new Date(),
     };
     await TowerStatsRepository.create(newTowerStat);
+
+    // Inscription couplée au Trou (S2+)
+    if (season >= 2) {
+        await HoleStatsRepository.ensureForUser(userDb, season);
+    }
 
     // Pas besoin de tester si le rôle est déjà ajouté
     await author.roles.add(
