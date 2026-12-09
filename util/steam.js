@@ -296,6 +296,76 @@ module.exports = (client) => {
     };
 
     /**
+     * Récupère le temps de jeu d'un utilisateur sur un jeu (GetOwnedGames).
+     *
+     * Sert à la détection automatique des jeux « caca » du Trou.
+     *
+     * @param {String|Number} steamId - Identifiant Steam de l'utilisateur.
+     * @param {Number|String} appid - AppID du jeu Steam.
+     * @returns {Promise<{owned: boolean, playtimeMinutes: number|null, lastPlayed: number|null}|null>}
+     *   `null` en cas d'erreur réseau ou de profil privé (choix manuel).
+     */
+    client.getPlaytime = async (steamId, appid) => {
+        const request = (withFilter) => {
+            let query = superagent
+                .get(
+                    "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/",
+                )
+                .query({
+                    key: process.env.STEAM_API_KEY,
+                    steamid: steamId,
+                    include_appinfo: 0,
+                    include_played_free_games: 1,
+                })
+                .ok((res) => res.status < 500);
+
+            if (withFilter) {
+                query = query.query(`appids_filter[0]=${appid}`);
+            }
+            return query;
+        };
+
+        const toResult = (game) => ({
+            owned: true,
+            playtimeMinutes: game.playtime_forever ?? 0,
+            lastPlayed: game.rtime_last_played ?? null,
+        });
+
+        try {
+            // 1) tentative filtrée sur l'appid
+            const filtered = await request(true);
+            const filteredGames = filtered.body?.response?.games;
+
+            if (Array.isArray(filteredGames) && filteredGames.length > 0) {
+                return toResult(filteredGames[0]);
+            }
+
+            // 2) fallback : liste complète puis filtrage local (si le filtre
+            // n'est pas supporté ou si le jeu n'est pas possédé)
+            const full = await request(false);
+            const allGames = full.body?.response?.games;
+
+            // Pas de tableau `games` => profil privé / réponse inexploitable.
+            if (!Array.isArray(allGames)) return null;
+
+            const game = allGames.find(
+                (entry) => String(entry.appid) === String(appid),
+            );
+            if (!game) {
+                return {
+                    owned: false,
+                    playtimeMinutes: null,
+                    lastPlayed: null,
+                };
+            }
+            return toResult(game);
+        } catch (err) {
+            logger.error("Erreur getPlaytime: ", err);
+            return null;
+        }
+    };
+
+    /**
      *
      */
     client.fetchGame = async (appId, tag, nameTmp, steamClient) => {
