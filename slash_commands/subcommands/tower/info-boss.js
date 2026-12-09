@@ -42,6 +42,27 @@ const infoBoss = async (interaction, options) => {
         value: `${displayHealth(currentBoss)}`,
     });
 
+    // Mécaniques de la saison 2
+    if (currentBoss.weaknessType) {
+        embed.addFields({
+            name: "Faiblesse",
+            value: `${currentBoss.weaknessType}${
+                currentBoss.weaknessValue
+                    ? ` : \`${currentBoss.weaknessValue}\``
+                    : ""
+            }`,
+            inline: true,
+        });
+    }
+    if (currentBoss.shieldType) {
+        const status = currentBoss.shieldActive ? "actif" : "brisé";
+        embed.addFields({
+            name: "Bouclier",
+            value: `${currentBoss.shieldType} (${currentBoss.shieldCurrent ?? 0}/${currentBoss.shieldThreshold ?? 0}) — ${status}`,
+            inline: true,
+        });
+    }
+
     return interaction.reply({
         embeds: [embed],
     });

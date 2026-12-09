@@ -12,6 +12,7 @@ const {
     down,
     allGame,
     heal,
+    boss,
 } = require("./subcommands/admin/tower");
 const {
     add: addObservation,
@@ -21,7 +22,11 @@ const {
 } = require("./subcommands/admin/observation");
 const { CHANNEL, WEBHOOK_ARRAY, DISCORD_LIMITS } = require("../util/constants");
 const { salon, avertissement, givemoney, add } = require("./subcommands/admin");
-const { GroupRepository, GameItemShopRepository } = require("../repositories");
+const {
+    GroupRepository,
+    GameItemShopRepository,
+    TowerRepository,
+} = require("../repositories");
 const { truncateAutocompleteName } = require("../util/autocompleteUtils");
 
 module.exports = {
@@ -79,6 +84,80 @@ module.exports = {
                                 .setName("user")
                                 .setDescription("L'utilisateur")
                                 .setRequired(true),
+                        ),
+                )
+                .addSubcommand((sub) =>
+                    sub
+                        .setName("boss")
+                        .setDescription("Affiche ou modifie un boss de la Tour")
+                        .addStringOption((option) =>
+                            option
+                                .setName("action")
+                                .setDescription("Action à effectuer")
+                                .setRequired(true)
+                                .addChoices(
+                                    { name: "show", value: "show" },
+                                    { name: "set", value: "set" },
+                                ),
+                        )
+                        .addStringOption((option) =>
+                            option
+                                .setName("boss")
+                                .setDescription("Boss concerné")
+                                .setRequired(true)
+                                .setAutocomplete(true),
+                        )
+                        .addStringOption((option) =>
+                            option
+                                .setName("champ")
+                                .setDescription("Champ à modifier (pour set)")
+                                .setRequired(false)
+                                .addChoices(
+                                    { name: "hp", value: "hp" },
+                                    { name: "maxHp", value: "maxHp" },
+                                    {
+                                        name: "criticalBonus",
+                                        value: "criticalBonus",
+                                    },
+                                    {
+                                        name: "weaknessType",
+                                        value: "weaknessType",
+                                    },
+                                    {
+                                        name: "weaknessValue",
+                                        value: "weaknessValue",
+                                    },
+                                    {
+                                        name: "shieldType",
+                                        value: "shieldType",
+                                    },
+                                    {
+                                        name: "shieldValue",
+                                        value: "shieldValue",
+                                    },
+                                    {
+                                        name: "shieldThreshold",
+                                        value: "shieldThreshold",
+                                    },
+                                    {
+                                        name: "shieldCurrent",
+                                        value: "shieldCurrent",
+                                    },
+                                    {
+                                        name: "shieldActive",
+                                        value: "shieldActive",
+                                    },
+                                    {
+                                        name: "shieldBreakPercent",
+                                        value: "shieldBreakPercent",
+                                    },
+                                ),
+                        )
+                        .addStringOption((option) =>
+                            option
+                                .setName("valeur")
+                                .setDescription("Nouvelle valeur (pour set)")
+                                .setRequired(false),
                         ),
                 ),
         )
@@ -341,6 +420,31 @@ module.exports = {
             }));
         }
 
+        // sur le boss de la Tour (saison en cours)
+        if (focusedValue.name === "boss") {
+            const currentTower = await TowerRepository.findCurrentSeason(
+                interaction.guildId,
+            );
+            if (currentTower) {
+                const bosses = await TowerRepository.findBosses(
+                    currentTower.id,
+                    currentTower.season,
+                );
+                const search = (focusedValue.value ?? "").toLowerCase();
+                filtered = bosses
+                    .filter(
+                        (b) =>
+                            b.name.toLowerCase().includes(search) ||
+                            String(b.order + 1).includes(search),
+                    )
+                    .slice(0, 25)
+                    .map((b) => ({
+                        name: `Palier ${b.order + 1} — ${b.name}`,
+                        value: String(b.id),
+                    }));
+            }
+        }
+
         await interaction.respond(filtered);
     },
     async execute(interaction) {
@@ -373,6 +477,8 @@ module.exports = {
                 await down(interaction, interaction.options);
             } else if (subcommand === "heal") {
                 await heal(interaction, interaction.options);
+            } else if (subcommand === "boss") {
+                await boss(interaction, interaction.options);
             }
         } else if (subcommandGroup === "shop") {
             if (subcommand === "cancel") {

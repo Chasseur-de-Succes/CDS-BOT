@@ -74,6 +74,17 @@ class TowerRepository extends BaseRepository {
             .first();
     }
 
+    findBosses(towerId, season) {
+        return TowerBoss.query()
+            .where("towerId", towerId)
+            .where("season", season)
+            .orderBy("order");
+    }
+
+    findBossById(id) {
+        return TowerBoss.query().findById(id);
+    }
+
     findAliveBoss(towerId, season) {
         return TowerBoss.query()
             .where("towerId", towerId)

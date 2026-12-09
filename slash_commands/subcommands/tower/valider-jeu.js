@@ -329,7 +329,9 @@ ${ASCII_NOT_100}`,
                 season,
                 bossOrder,
             );
-            playerAtBoss = !!playerBoss && playerBoss.hp > 0;
+            // Ne pas suggérer « attaquer » tant que le boss n'a pas été révélé.
+            playerAtBoss =
+                !!playerBoss && playerBoss.hp > 0 && playerBoss.isDiscovered;
         }
 
         row.addComponents(
