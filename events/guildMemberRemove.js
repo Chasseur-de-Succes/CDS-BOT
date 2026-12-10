@@ -7,7 +7,11 @@ const {
     editMsgHubGroup,
 } = require("../util/msg/group");
 const { discordTimestamp } = require("../util/discordFormatters");
-const { UserRepository, GroupRepository, GameItemShopRepository } = require("../repositories");
+const {
+    UserRepository,
+    GroupRepository,
+    GameItemShopRepository,
+} = require("../repositories");
 
 module.exports = {
     name: Events.GuildMemberRemove,
@@ -90,14 +94,19 @@ module.exports = {
         }
 
         // remove all items in shop
-        const itemsShop = await GameItemShopRepository.findGameItemShopBy({ seller: userDB.discordId, notSold: true});
+        const itemsShop = await GameItemShopRepository.findGameItemShopBy({
+            seller: userDB.discordId,
+            notSold: true,
+        });
         const results = await Promise.all(
-            itemsShop.map(item => GameItemShopRepository.delete(item.id))
+            itemsShop.map((item) => GameItemShopRepository.delete(item.id)),
         );
 
-        const allDeleted = results.every(result => result > 0);
-        if(!allDeleted) {
-            logger.error(`Erreur lors de la suppression des items de l'user '${userDB.discordId}' (${userDB.username}) du shop`);
+        const allDeleted = results.every((result) => result > 0);
+        if (!allDeleted) {
+            logger.error(
+                `Erreur lors de la suppression des items de l'user '${userDB.discordId}' (${userDB.username}) du shop`,
+            );
         }
     },
 };
