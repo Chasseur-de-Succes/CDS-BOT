@@ -112,7 +112,7 @@ class HoleRepository extends BaseRepository {
                   ])
                 : Hole.raw('COALESCE("currentDepth", 0) + ?', [step]);
 
-        return Hole.query().findById(holeId).patchAndFetch({ currentDepth });
+        return Hole.query().patchAndFetchById(holeId, { currentDepth });
     }
 }
 

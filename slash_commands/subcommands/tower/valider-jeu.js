@@ -20,6 +20,7 @@ const {
 } = require("../../../util/events/validationRoute");
 const {
     UserRepository,
+    GameRepository,
     GuildConfigRepository,
     TowerRepository,
     TowerStatsRepository,
@@ -42,6 +43,10 @@ const validerJeu = async (interaction, options) => {
 
     const author = interaction.member;
     const client = interaction.client;
+
+    // DEV uniquement : ignore la validation Steam (100 %, date de fin) et
+    // autorise à réutiliser un même jeu. À ne jamais activer en production.
+    const devSkipSteam = process.env.DEV_SKIP_STEAM === "true";
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
@@ -140,6 +145,17 @@ const validerJeu = async (interaction, options) => {
     // récupération des infos des succès sur le jeu sélectionné via Steam
     const steamId = userDb.steamId;
     const eventStart = currentTower?.start ?? hole?.start;
+    const steamResult = devSkipSteam
+        ? {
+              gameName:
+                  (await GameRepository.findByAppid(appid))?.name ??
+                  `Jeu ${appid}`,
+              hasAllAchievements: true,
+              finishedAfterStart: true,
+              firstUnlock: null,
+          }
+        : await client.hasAllAchievementsAfterDate(steamId, appid, eventStart);
+
     const {
         error,
         noAchievements,
@@ -147,7 +163,13 @@ const validerJeu = async (interaction, options) => {
         hasAllAchievements,
         firstUnlock,
         finishedAfterStart,
-    } = await client.hasAllAchievementsAfterDate(steamId, appid, eventStart);
+    } = steamResult;
+
+    if (devSkipSteam) {
+        logger.warn(
+            `.. DEV_SKIP_STEAM actif : validation Steam ignorée pour ${appid} (${gameName})`,
+        );
+    }
 
     if (error) {
         logger.warn(
@@ -175,7 +197,7 @@ const validerJeu = async (interaction, options) => {
         season >= 2
             ? await HoleStatsRepository.hasCompletedGames(userDb, season, appid)
             : false;
-    if (alreadyTower || alreadyHole) {
+    if (!devSkipSteam && (alreadyTower || alreadyHole)) {
         logger.warn({
             prefix: "TOWER",
             message: `${author.user.tag} 100% ${gameName} (${appid}): déjà fait ..`,
@@ -214,7 +236,7 @@ ${ASCII_NOT_100}`,
 
     // Détection « caca » (saison 2+ uniquement)
     let caca = null;
-    if (season >= 2) {
+    if (season >= 2 && !devSkipSteam) {
         const thresholds = getCacaThresholds(season);
         const [playtime, appDetails] = await Promise.all([
             client.getPlaytime(steamId, appid),
@@ -229,14 +251,16 @@ ${ASCII_NOT_100}`,
         });
     }
 
-    const logValidation = () =>
+    const logValidation = (target) =>
         createLogs(
             client,
             guildId,
-            `🗼 TOWER [${season}] : Nouveau jeu validé`,
+            target === "hole"
+                ? `🕳️ TROU [${season}] : Nouveau jeu validé`
+                : `🗼 TOWER [${season}] : Nouveau jeu validé`,
             `${author} vient de valider **${gameName}** (${appid}) !`,
             "",
-            "#DC8514",
+            target === "hole" ? "#6B4F2A" : "#DC8514",
         );
 
     const validateTower = async (replyInteraction) => {
@@ -256,7 +280,7 @@ ${ASCII_NOT_100}`,
         }
 
         await TowerStatsRepository.completeGames(userDb, season, appid);
-        await logValidation();
+        await logValidation("tower");
 
         // Saison 1 : Tour à 4 paliers
         if (season === 1) {
@@ -287,7 +311,7 @@ ${ASCII_NOT_100}`,
 
     const validateHole = async (replyInteraction) => {
         await HoleStatsRepository.completeGames(userDb, season, appid);
-        await logValidation();
+        await logValidation("hole");
         return holeSeason(
             client,
             guildId,
@@ -387,8 +411,10 @@ ${ASCII_NOT_100}`,
         handled = true;
         collector.stop("handled");
 
-        // Accuse réception du clic, puis édite le message via le composant.
+        // Accuse réception du clic et retire les boutons (sinon ils restent
+        // affichés alors que le collector est arrêté).
         await i.deferUpdate();
+        await i.editReply({ components: [] }).catch(() => {});
 
         if (i.customId === "tower_validate") {
             await validateTower(i);
