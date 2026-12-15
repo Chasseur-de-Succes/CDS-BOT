@@ -9,6 +9,7 @@ const {
     GuildConfigRepository,
 } = require("../../../repositories");
 const { displayHealth } = require("../common/health");
+const { refreshEventFeed } = require("../common/eventFeed");
 
 /**
  * Récupère une private joke aléatoire à partir de la liste définie dans les constantes
@@ -88,6 +89,10 @@ async function endSeason(client, seasonNumber, guildId, cancelled = false) {
             finish: new Date(),
         });
     }
+
+    // Le feed doit refléter la clôture (« Tour pacifiée ✅ »), y compris en cas
+    // d'annulation de la saison.
+    await refreshEventFeed(client, guildId, seasonNumber);
 
     // Envoi d'un message de fin (uniquement si annulée)
     if (cancelled) {

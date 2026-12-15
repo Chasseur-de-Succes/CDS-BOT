@@ -4,7 +4,9 @@ const { NEW_SALON } = require("../../../../util/constants");
 const {
     TowerRepository,
     GuildConfigRepository,
+    EventFeedRepository,
 } = require("../../../../repositories");
+const { createEventFeed } = require("../../../../util/events/common/eventFeed");
 const {
     Tower,
     TowerBoss,
@@ -171,6 +173,10 @@ async function start(interaction) {
             .setDescription(intro);
         await eventChannel.send({ embeds: [embed] });
     }
+
+    // Feed épinglé de la saison : on repart d'un journal vierge.
+    await EventFeedRepository.clearSeason(guildId, season);
+    await createEventFeed(interaction.client, guildId, season);
 
     return await interaction.reply({ content: "Événement commencé !" });
 }

@@ -107,6 +107,24 @@ class TowerStatsRepository extends BaseRepository {
             });
     }
 
+    /**
+     * Nombre de joueurs encore rattachés à un boss donné.
+     *
+     * `currentBoss` n'est jamais remis à NULL quand un boss meurt : le compteur
+     * n'a donc de sens que pour un boss vivant (le feed n'affiche le champ que
+     * dans ce cas).
+     *
+     * @param {number} bossId id du TowerBoss
+     * @param {number} season
+     * @returns {Promise<number>}
+     */
+    countByCurrentBoss(bossId, season) {
+        return this.Model.query()
+            .where("currentBoss", bossId)
+            .where("season", season)
+            .resultSize();
+    }
+
     /* Classement */
     findTop10UsersBySeason(season, limit = 10) {
         return this.Model.query()

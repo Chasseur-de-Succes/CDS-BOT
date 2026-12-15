@@ -4,6 +4,7 @@ const {
     getRandomPrivateJokes,
 } = require("../../../util/events/tower/towerUtils");
 const { TowerRepository } = require("../../../repositories");
+const { buildBossInfoFields } = require("../../../util/events/common/bossInfo");
 
 const infoBoss = async (interaction, options) => {
     const guildId = interaction.guildId;
@@ -44,31 +45,9 @@ const infoBoss = async (interaction, options) => {
 
     // Mécaniques de la saison 2 - masquées tant qu'elles n'ont pas été
     // découvertes collectivement (ou que le boss n'est pas vaincu).
-    const bossDead = Number(currentBoss.hp) <= 0;
-    if (currentBoss.weaknessType) {
-        const revealed = currentBoss.weaknessDiscovered || bossDead;
-        embed.addFields({
-            name: "Faiblesse",
-            value: revealed
-                ? `${currentBoss.weaknessType}${
-                      currentBoss.weaknessValue
-                          ? ` : \`${currentBoss.weaknessValue}\``
-                          : ""
-                  }`
-                : "`???`",
-            inline: true,
-        });
-    }
-    if (currentBoss.shieldType) {
-        const revealed = currentBoss.shieldDiscovered || bossDead;
-        const status = currentBoss.shieldActive ? "actif" : "brisé";
-        embed.addFields({
-            name: "Bouclier",
-            value: revealed
-                ? `${currentBoss.shieldType} (${currentBoss.shieldCurrent ?? 0}/${currentBoss.shieldThreshold ?? 0}) — ${status}`
-                : "`? / ?`",
-            inline: true,
-        });
+    // Le rendu est partagé avec le feed de l'événement.
+    for (const field of buildBossInfoFields(currentBoss)) {
+        embed.addFields(field);
     }
 
     return interaction.reply({

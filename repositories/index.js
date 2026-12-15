@@ -18,4 +18,5 @@ module.exports = {
     HoleRepository: require("./HoleRepository"),
     HoleStatsRepository: require("./HoleStatsRepository"),
     GameItemShopRepository: require("./GameItemShopRepository"),
+    EventFeedRepository: require("./EventFeedRepository"),
 };

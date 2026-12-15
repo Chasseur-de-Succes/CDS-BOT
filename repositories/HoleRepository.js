@@ -37,6 +37,18 @@ class HoleRepository extends BaseRepository {
             .first();
     }
 
+    /**
+     * Récupère le trou d'une saison, qu'il soit en cours ou terminé.
+     * Nécessaire pour rafraîchir le feed après la fin du Trou.
+     */
+    findAnyByGuildIdAndSeason(guildId, season) {
+        return this.Model.query()
+            .where("guildId", guildId)
+            .where("season", season)
+            .orderBy("id", "desc")
+            .first();
+    }
+
     /* Boss */
     findCurrentBoss(holeId, season) {
         return HoleBoss.query()

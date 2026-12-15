@@ -7,6 +7,7 @@ const {
     GuildConfigRepository,
 } = require("../../../repositories");
 const { MESSAGE } = require("../../../data/event/hole/constants.json");
+const { refreshEventFeed } = require("../common/eventFeed");
 
 /**
  * Affiche la profondeur collective du Trou (négative).
@@ -92,6 +93,10 @@ async function endHole(client, seasonNumber, guildId, cancelled = false) {
             finish: new Date(),
         });
     }
+
+    // Le feed doit refléter la clôture (« Trou pacifié ✅ »), y compris en cas
+    // d'annulation de la saison.
+    await refreshEventFeed(client, guildId, seasonNumber);
 
     // Message de fin (uniquement si annulé)
     if (cancelled) {

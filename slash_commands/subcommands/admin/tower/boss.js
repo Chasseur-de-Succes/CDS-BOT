@@ -58,7 +58,7 @@ const INT_FIELDS = [
     "shieldCurrent",
 ];
 const FLOAT_FIELDS = ["shieldBreakPercent"];
-const BOOL_FIELDS = ["shieldActive"];
+const BOOL_FIELDS = ["shieldActive", "weaknessDiscovered", "shieldDiscovered"];
 const STRING_FIELDS = [
     "weaknessType",
     "weaknessValue",
@@ -121,6 +121,16 @@ function showBoss(interaction, towerBoss) {
                 value: `${towerBoss.shieldCurrent ?? 0}/${towerBoss.shieldThreshold ?? 0} — ${
                     towerBoss.shieldActive ? "actif" : "brisé"
                 } (bris : ${towerBoss.shieldBreakPercent ?? 0.1})`,
+            },
+            {
+                name: "Faiblesse découverte",
+                value: towerBoss.weaknessDiscovered ? "oui" : "non",
+                inline: true,
+            },
+            {
+                name: "Bouclier découvert",
+                value: towerBoss.shieldDiscovered ? "oui" : "non",
+                inline: true,
             },
         );
 

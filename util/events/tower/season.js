@@ -19,6 +19,23 @@ const {
 } = require("../../../repositories");
 const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
 const { computeGameBonuses, markMonthlyFieldsFound } = require("./gameBonuses");
+const { addFeedEntry } = require("../common/eventFeed");
+
+const SEASON = 1;
+
+/**
+ * Écrit dans le feed l'ascension d'un joueur vers un étage.
+ * N'échoue jamais : `addFeedEntry` gère ses propres erreurs.
+ */
+function logFloorEntry(client, guildId, author, floor) {
+    return addFeedEntry(
+        client,
+        guildId,
+        SEASON,
+        "tower",
+        `⬆️ **${author}** atteint l'étage **${floor}**`,
+    );
+}
 
 async function seasonOne(
     client,
@@ -91,6 +108,13 @@ async function seasonOne(
             message: `${author.user.tag} 100% ${gameName} (${appid}): étage ${updatedTowerStat.currentFloor} ..`,
         });
 
+        await logFloorEntry(
+            client,
+            guildId,
+            author,
+            updatedTowerStat.currentFloor,
+        );
+
         // 1er message d'intro
         const descFirst = initDesc(MESSAGE["1"].FIRST, gameName, author);
         return interaction.editReply({
@@ -130,6 +154,12 @@ async function seasonOne(
             await TowerStatsRepository.incrementCurrentFloor(userDb, 1, step);
 
         const descEtage = initDesc(MESSAGE["1"].ETAGE, gameName, author);
+        await logFloorEntry(
+            client,
+            guildId,
+            author,
+            updatedTowerStat.currentFloor,
+        );
         return interaction.editReply({
             embeds: [
                 initEmbed(
@@ -207,6 +237,13 @@ async function seasonOne(
             ],
             files: [imgBoss],
         });
+        await addFeedEntry(
+            client,
+            guildId,
+            SEASON,
+            "tower",
+            `👁️ **${currentBoss.name}** apparaît au palier **${currentBossIndex + 1}**`,
+        );
         return interaction.editReply("Le boss arrive !");
     }
 
@@ -234,6 +271,13 @@ async function seasonOne(
                         1,
                     );
             }
+
+            await logFloorEntry(
+                client,
+                guildId,
+                author,
+                updatedTowerStat.currentFloor,
+            );
 
             return interaction.editReply({
                 embeds: [
@@ -285,7 +329,6 @@ async function seasonOne(
         });
         await TowerStatsRepository.setCurrentBoss(userDb, 1, currentBoss.id);
 
-        const bossInfo = ENEMIES["1"][currentBossIndex];
         const descRejointBoss = initDesc(
             MESSAGE["1"].JOIN_BOSS,
             gameName,
@@ -294,25 +337,25 @@ async function seasonOne(
             currentBossIndex + 1,
         );
         const footerRejointBoss = randomFooter(currentBossIndex);
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/tower/${bossInfo.image.alive}`,
+        const embed = initEmbed(
+            `🏆 ${gameName} terminé !`,
+            `https://store.steampowered.com/app/${appid}/`,
+            descRejointBoss,
+            "#ff0000",
+            footerRejointBoss,
+            infoBonus,
         );
-        await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `🏆 ${gameName} terminé !`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descRejointBoss,
-                    "#ff0000",
-                    footerRejointBoss,
-                    infoBonus,
-                ).setImage(`attachment://${bossInfo.image.alive}`),
-            ],
-            files: [imgBoss],
-        });
-        return interaction.editReply(
-            "Tu as rejoint le combat contre le boss !",
+
+        // Plus de message public : l'action va dans le feed épinglé.
+        await addFeedEntry(
+            client,
+            guildId,
+            SEASON,
+            "tower",
+            `🤝 **${author}** rejoint le combat contre **${currentBoss.name}**`,
         );
+
+        return interaction.editReply({ embeds: [embed] });
     }
 
     // Mettre à jour les dégâts infligés et enregistrer
@@ -354,13 +397,16 @@ async function seasonOne(
             value: `${displayHealth(currentBoss)}`,
         });
 
-        await client.channels.cache
-            .get(eventChannelId)
-            .send({ embeds: [embedHeal] });
-
-        return interaction.editReply(
-            "Ton jeu a involontairement soigné le boss !",
+        // Plus de message public : l'action va dans le feed épinglé.
+        await addFeedEntry(
+            client,
+            guildId,
+            SEASON,
+            "tower",
+            `🏥 **${author}** soigne **${currentBoss.name}** (+1 PV)`,
         );
+
+        return interaction.editReply({ embeds: [embedHeal] });
     }
 
     // si pas de soin, on applique les dégâts comme avant
@@ -372,6 +418,15 @@ async function seasonOne(
     const newHp = Math.max(0, oldHp - dmg);
     currentBoss.hp = newHp;
     await TowerRepository.patchBoss(currentBoss.id, { hp: newHp });
+
+    // Journal du feed : les entrées de mort/fin sont écrites dans leur branche.
+    await addFeedEntry(
+        client,
+        guildId,
+        SEASON,
+        "tower",
+        `⚔️ **${author}** inflige **${dmg}** dégâts à **${currentBoss.name}**`,
+    );
 
     // si mort du boss
     if (newHp <= 0) {
@@ -387,6 +442,14 @@ async function seasonOne(
                 message: `${author.user.tag} 100% ${gameName} (${appid}): tue dernier boss, fin event, backup les infos ..`,
             });
             // si dernier boss meurt, on arrête TOUT et on backup la saison
+            // (l'entrée est écrite avant : endSeason rafraîchit le feed)
+            await addFeedEntry(
+                client,
+                guildId,
+                SEASON,
+                "tower",
+                `💀 **${author}** terrasse **${currentBoss.name}**`,
+            );
             await endSeason(client, 1, guildId);
 
             const bossInfo = ENEMIES["1"][currentBossIndex];
@@ -440,6 +503,13 @@ async function seasonOne(
             ],
             files: [imgBoss],
         });
+        await addFeedEntry(
+            client,
+            guildId,
+            SEASON,
+            "tower",
+            `💀 **${author}** terrasse **${currentBoss.name}**`,
+        );
         return interaction.editReply("Tu as vaincu le boss !");
     } else {
         logger.info({
@@ -490,10 +560,15 @@ async function seasonOne(
                 value: msgRatio,
                 inline: true,
             });
-            await client.channels.cache.get(eventChannelId).send({
-                embeds: [embed],
-            });
-            return interaction.editReply("Ton attaque a porté ses fruits !");
+            // Plus de message public : le franchissement de seuil va dans le feed.
+            await addFeedEntry(
+                client,
+                guildId,
+                SEASON,
+                "tower",
+                `💔 **${currentBoss.name}** tombe sous les **${Math.round((newHp / currentBoss.maxHp) * 100)}%** de PV`,
+            );
+            return interaction.editReply({ embeds: [embed] });
         } else {
             return interaction.editReply({
                 embeds: [embed],

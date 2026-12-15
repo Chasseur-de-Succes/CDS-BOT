@@ -55,6 +55,15 @@ class TowerRepository extends BaseRepository {
             .first();
     }
 
+    /**
+     * Enregistre l'id du message feed de la saison.
+     * @param {number} id id de la ligne Tower
+     * @param {string} feedMsgId
+     */
+    setFeedMsgId(id, feedMsgId) {
+        return this.Model.query().findById(id).patch({ feedMsgId });
+    }
+
     /* Boss */
     findCurrentBoss(towerId, season) {
         return TowerBoss.query()

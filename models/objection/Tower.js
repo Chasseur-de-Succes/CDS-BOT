@@ -10,6 +10,7 @@ const BaseModel = require("./BaseModel");
  * @property {Date | null} finish
  * @property {boolean | null} finished
  * @property {number | null} msgClueId
+ * @property {string | null} feedMsgId
  */
 
 class Tower extends BaseModel {

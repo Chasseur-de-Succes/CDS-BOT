@@ -21,4 +21,5 @@ module.exports = {
     MetaAchievements: require("./MetaAchievements"),
     MetaAchievementTiers: require("./MetaAchievementTiers"),
     GameItemShop: require("./GameItemShop"),
+    EventFeedEntry: require("./EventFeedEntry"),
 };

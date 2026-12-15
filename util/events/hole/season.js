@@ -14,6 +14,7 @@ const {
 } = require("../../../repositories");
 const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
 const { getBossImage } = require("../common/bossImage");
+const { addFeedEntry } = require("../common/eventFeed");
 const { displayHealth } = require("../common/health");
 const {
     computeGameBonuses,
@@ -63,20 +64,18 @@ function randomFooter(season) {
 }
 
 /**
- * Envoie les messages de proximité dont le seuil est franchi entre l'ancienne
- * et la nouvelle profondeur collective.
+ * Écrit dans le feed les messages de proximité dont le seuil est franchi entre
+ * l'ancienne et la nouvelle profondeur collective.
  */
-async function sendProximityMessages(
+async function addProximityFeedEntries(
     client,
-    channelId,
+    guildId,
+    season,
     oldDepth,
     newDepth,
     maxDepth,
     config,
 ) {
-    const channel = client.channels.cache.get(channelId);
-    if (!channel) return;
-
     const crossed = getCrossedProximityThresholds(
         oldDepth,
         newDepth,
@@ -85,7 +84,7 @@ async function sendProximityMessages(
     );
 
     for (const entry of crossed) {
-        await channel.send({ content: entry.text });
+        await addFeedEntry(client, guildId, season, "hole", entry.text);
     }
 }
 
@@ -184,11 +183,20 @@ async function holeSeason(
 
     if (newDepth !== oldDepth) {
         await HoleRepository.incrementDepth(hole.id, bonuses.step, maxDepth);
+
+        await addFeedEntry(
+            client,
+            guildId,
+            season,
+            "hole",
+            `🕳️ **${author}** creuse jusqu'à **-${newDepth}**`,
+        );
     }
 
-    await sendProximityMessages(
+    await addProximityFeedEntries(
         client,
-        eventChannelId,
+        guildId,
+        season,
         oldDepth,
         newDepth,
         maxDepth,
@@ -276,6 +284,13 @@ async function holeSeason(
             embeds: [embed],
             files: file ? [file] : [],
         });
+        await addFeedEntry(
+            client,
+            guildId,
+            season,
+            "hole",
+            `👁️ **${boss.name}** apparaît au fond du Trou`,
+        );
         return interaction.editReply("Quelque chose bouge au fond du Trou..");
     }
 
@@ -310,22 +325,25 @@ async function holeSeason(
         await HoleStatsRepository.setCurrentBoss(userDb, season, boss.id);
 
         const descJoin = initDesc(messages.JOIN_BOSS, gameName, author);
-        const { embed, file } = bossEmbedWithImage(boss, 0, {
-            title: `🏆 ${gameName} terminé !`,
-            url: `https://store.steampowered.com/app/${appid}/`,
-            desc: descJoin,
-            color: "#ff0000",
-            footer: randomFooter(season),
+        const embed = initEmbed(
+            `🏆 ${gameName} terminé !`,
+            `https://store.steampowered.com/app/${appid}/`,
+            descJoin,
+            "#ff0000",
+            randomFooter(season),
             infoBonus,
-        });
-
-        await client.channels.cache.get(eventChannelId).send({
-            embeds: [embed],
-            files: file ? [file] : [],
-        });
-        return interaction.editReply(
-            `Tu rejoins le combat contre ${boss.name} !`,
         );
+
+        // Plus de message public : l'action va dans le feed épinglé.
+        await addFeedEntry(
+            client,
+            guildId,
+            season,
+            "hole",
+            `🤝 **${author}** rejoint le combat contre **${boss.name}**`,
+        );
+
+        return interaction.editReply({ embeds: [embed] });
     }
 
     // Dégâts
@@ -341,6 +359,15 @@ async function holeSeason(
     boss.hp = newHp;
     await HoleRepository.patchBoss(boss.id, { hp: newHp });
 
+    // Journal du feed : les entrées de mort/fin sont écrites dans leur branche.
+    await addFeedEntry(
+        client,
+        guildId,
+        season,
+        "hole",
+        `⚔️ **${author}** inflige **${dmg}** dégâts à **${boss.name}**`,
+    );
+
     // Mort du boss
     if (newHp <= 0) {
         await HoleRepository.patchBoss(boss.id, { killedBy: userDb.id });
@@ -349,6 +376,16 @@ async function holeSeason(
             prefix: "HOLE",
             message: `${author.user.tag} 100% ${gameName} (${appid}): tue ${boss.name}, fin du Trou ..`,
         });
+
+        // L'entrée est écrite AVANT endHole : la clôture rafraîchit le feed
+        // immédiatement, il doit donc déjà la voir.
+        await addFeedEntry(
+            client,
+            guildId,
+            season,
+            "hole",
+            `💀 **${author}** terrasse **${boss.name}**`,
+        );
         await endHole(client, season, guildId);
 
         const descEnd = initDesc(messages.END, gameName, author);
@@ -409,10 +446,15 @@ async function holeSeason(
             value: msgRatio,
             inline: true,
         });
-        await client.channels.cache.get(eventChannelId).send({
-            embeds: [embed],
-        });
-        return interaction.editReply("Ton jet a porté ses fruits !");
+        // Plus de message public : le franchissement de seuil va dans le feed.
+        await addFeedEntry(
+            client,
+            guildId,
+            season,
+            "hole",
+            `💔 **${boss.name}** tombe sous les **${Math.round((newHp / boss.maxHp) * 100)}%** de PV`,
+        );
+        return interaction.editReply({ embeds: [embed] });
     }
 
     return interaction.editReply({ embeds: [embed] });

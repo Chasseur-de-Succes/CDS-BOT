@@ -1,21 +1,14 @@
 const { MessageFlags } = require("discord.js");
-const {
-    createError,
-    createLogs,
-    createEmbed,
-} = require("../../../../util/envoiMsg");
+const { createError, createLogs } = require("../../../../util/envoiMsg");
 const { NEW_SALON } = require("../../../../util/constants");
-const {
-    healBoss,
-    displayHealth,
-} = require("../../../../util/events/tower/towerUtils");
-const { MESSAGE } = require("../../../../data/event/tower/constants.json");
+const { healBoss } = require("../../../../util/events/tower/towerUtils");
 const {
     GuildConfigRepository,
     UserRepository,
     TowerRepository,
     TowerStatsRepository,
 } = require("../../../../repositories");
+const { addFeedEntry } = require("../../../../util/events/common/eventFeed");
 
 async function heal(interaction, options) {
     const guildId = interaction.guildId;
@@ -171,7 +164,6 @@ async function heal(interaction, options) {
 
     // heal le boss
     await healBoss(currentBoss);
-    const descHeal = randomHealDesc();
 
     // logs
     await createLogs(
@@ -183,27 +175,16 @@ async function heal(interaction, options) {
         "#DC8514",
     );
 
-    const embed = createEmbed({
-        title: "🛡️ Intervention d'un stalker",
-        url: `https://store.steampowered.com/app/${appid}/`,
-        desc: descHeal,
-        color: "#00b7ff",
-        footer: {
-            text: `Le boss récupère des forces...`,
-        },
-    });
-    embed.addFields({
-        name: `${currentBoss.hp}/${currentBoss.maxHp}`,
-        value: `${displayHealth(currentBoss)}`,
-    });
+    // Plus de message public : l'action va dans le feed épinglé.
+    await addFeedEntry(
+        client,
+        guildId,
+        season,
+        "tower",
+        `🛡️ **${author}** (admin) soigne **${currentBoss.name}**`,
+    );
 
-    await client.channels.cache.get(eventChannelId).send({ embeds: [embed] });
     return interaction.editReply("Ton jeu a bien soigné le boss !");
-}
-
-function randomHealDesc() {
-    const heals = MESSAGE["1"].ADMIN_HEAL;
-    return heals[Math.floor(Math.random() * heals.length)];
 }
 
 exports.heal = heal;
