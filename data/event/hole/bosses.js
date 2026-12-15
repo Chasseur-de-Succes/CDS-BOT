@@ -2,7 +2,8 @@
  * Définitions des boss du Trou, par saison.
  *
  * Un seul boss : Camper Hunter. Les images sont résolues via `slug` dans
- * `data/img/event/hole/`.
+ * `data/img/event/hole/` (états `normal`, `dead` : pas de bouclier, donc pas
+ * d'état verrouillé).
  */
 module.exports = {
     2: [
@@ -12,7 +13,7 @@ module.exports = {
             slug: "camper_hunter",
             order: 0,
             images: {
-                alive: "camper_hunter.jpg",
+                normal: "camper_hunter.jpg",
                 dead: "camper_hunter_dead.jpg",
             },
         },

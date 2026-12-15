@@ -127,10 +127,13 @@ function computeHiddenBonus(appid, season) {
 
 function computeBacklogBonus(firstUnlock, season) {
     const seasonConfig = SEASONS[String(season)] ?? {};
+    // `process.env.*` renvoie une string : on force le nombre pour que les
+    // comparaisons et les incréments restent numériques.
     const nbYearsSmallBonus =
-        process.env.NB_YEARS_SMALL_BONUS || seasonConfig.NB_YEARS_SMALL_BONUS;
+        Number(process.env.NB_YEARS_SMALL_BONUS) ||
+        seasonConfig.NB_YEARS_SMALL_BONUS;
     const nbYearsBonus =
-        process.env.NB_YEARS_BONUS || seasonConfig.NB_YEARS_BONUS;
+        Number(process.env.NB_YEARS_BONUS) || seasonConfig.NB_YEARS_BONUS;
     const nbDiffYears = firstUnlock
         ? Math.abs(moment(firstUnlock).diff(moment(), "years", true))
         : 0;

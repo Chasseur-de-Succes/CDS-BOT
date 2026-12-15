@@ -316,9 +316,9 @@ async function seasonOne(
     }
 
     // Mettre à jour les dégâts infligés et enregistrer
-    let dmg = process.env.DAMAGE || SEASONS["1"].DAMAGE;
+    let dmg = Number(process.env.DAMAGE) || SEASONS["1"].DAMAGE;
     // si jeu caché ou tag du mois, dommage bonus
-    dmg += dmgBonus;
+    dmg += Number(dmgBonus);
 
     // si aucun tag ni genre du mois n'a été trouvé, il y a une petite chance que le jeu soigne le boss au lieu de le blesser.
     const HEAL_CHANCE =
@@ -368,7 +368,8 @@ async function seasonOne(
 
     // On tape
     const oldHp = currentBoss.hp;
-    const newHp = oldHp - dmg;
+    // Plancher à 0 : un boss mort ne doit jamais descendre en négatif.
+    const newHp = Math.max(0, oldHp - dmg);
     currentBoss.hp = newHp;
     await TowerRepository.patchBoss(currentBoss.id, { hp: newHp });
 

@@ -37,6 +37,9 @@ function buildTowerBosses(towerId, season, definitions) {
         shieldCurrent: 0,
         shieldActive: !!boss.shield?.type,
         shieldBreakPercent: boss.shield?.breakPercent ?? 0.1,
+        // Un boss sans mécanique n'a rien à découvrir : on le révèle d'emblée.
+        weaknessDiscovered: !boss.weakness?.type,
+        shieldDiscovered: !boss.shield?.type,
     }));
 }
 
@@ -50,6 +53,9 @@ function buildHoleBosses(holeId, season, definitions) {
         maxHp: boss.hp,
         order: boss.order ?? index,
         isDiscovered: false,
+        // Le boss du Trou n'a pas de mécanique à découvrir (saison 2).
+        weaknessDiscovered: true,
+        shieldDiscovered: true,
     }));
 }
 

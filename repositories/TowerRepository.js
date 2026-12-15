@@ -104,6 +104,34 @@ class TowerRepository extends BaseRepository {
         return TowerBoss.query().findById(id).patch({ isDiscovered: true });
     }
 
+    /**
+     * Révèle collectivement la faiblesse d'un boss.
+     * Idempotent : ne touche que les lignes encore non découvertes.
+     * @returns {Promise<boolean>} true si c'est la première découverte
+     */
+    async markWeaknessDiscovered(id) {
+        const patched = await TowerBoss.query()
+            .patch({ weaknessDiscovered: true })
+            .where("id", id)
+            .where("weaknessDiscovered", false)
+            .returning("id");
+        return patched.length > 0;
+    }
+
+    /**
+     * Révèle collectivement le bouclier d'un boss.
+     * Idempotent : ne touche que les lignes encore non découvertes.
+     * @returns {Promise<boolean>} true si c'est la première découverte
+     */
+    async markShieldDiscovered(id) {
+        const patched = await TowerBoss.query()
+            .patch({ shieldDiscovered: true })
+            .where("id", id)
+            .where("shieldDiscovered", false)
+            .returning("id");
+        return patched.length > 0;
+    }
+
     patchBoss(id, data) {
         return TowerBoss.query().findById(id).patch(data);
     }

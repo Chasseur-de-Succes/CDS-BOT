@@ -42,23 +42,31 @@ const infoBoss = async (interaction, options) => {
         value: `${displayHealth(currentBoss)}`,
     });
 
-    // Mécaniques de la saison 2
+    // Mécaniques de la saison 2 - masquées tant qu'elles n'ont pas été
+    // découvertes collectivement (ou que le boss n'est pas vaincu).
+    const bossDead = Number(currentBoss.hp) <= 0;
     if (currentBoss.weaknessType) {
+        const revealed = currentBoss.weaknessDiscovered || bossDead;
         embed.addFields({
             name: "Faiblesse",
-            value: `${currentBoss.weaknessType}${
-                currentBoss.weaknessValue
-                    ? ` : \`${currentBoss.weaknessValue}\``
-                    : ""
-            }`,
+            value: revealed
+                ? `${currentBoss.weaknessType}${
+                      currentBoss.weaknessValue
+                          ? ` : \`${currentBoss.weaknessValue}\``
+                          : ""
+                  }`
+                : "`???`",
             inline: true,
         });
     }
     if (currentBoss.shieldType) {
+        const revealed = currentBoss.shieldDiscovered || bossDead;
         const status = currentBoss.shieldActive ? "actif" : "brisé";
         embed.addFields({
             name: "Bouclier",
-            value: `${currentBoss.shieldType} (${currentBoss.shieldCurrent ?? 0}/${currentBoss.shieldThreshold ?? 0}) — ${status}`,
+            value: revealed
+                ? `${currentBoss.shieldType} (${currentBoss.shieldCurrent ?? 0}/${currentBoss.shieldThreshold ?? 0}) — ${status}`
+                : "`? / ?`",
             inline: true,
         });
     }

@@ -3,7 +3,6 @@ const {
     SEASONS,
     MESSAGE,
 } = require("../../../data/event/tower/constants.json");
-const BOSSES = require("../../../data/event/tower/bosses")[2];
 const {
     getRandomPrivateJokes,
     displayHealth,
@@ -18,6 +17,7 @@ const {
     TowerStatsRepository,
 } = require("../../../repositories");
 const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
+const { getBossImage } = require("../common/bossImage");
 const {
     computeGameBonuses,
     markMonthlyFieldsFound,
@@ -52,12 +52,32 @@ function needsAchievementMetadata(boss) {
 }
 
 /**
- * Résout les images d'un boss S2 via son slug (repli sur l'ordre).
+ * Construit l'embed d'un boss avec son panneau visuel dans l'état courant
+ * (normal / verrouillé / vaincu).
+ *
+ * @returns {{ embed: object, file: import("discord.js").AttachmentBuilder | null }}
  */
-function getBossImages(boss, order) {
-    const definition =
-        BOSSES.find((entry) => entry.slug === boss?.slug) ?? BOSSES[order];
-    return definition?.images ?? {};
+function bossEmbedWithImage(
+    boss,
+    order,
+    { title, url, desc, footer, color, infoBonus },
+) {
+    const image = getBossImage(boss, { event: "tower", order });
+    const embed = initEmbed(title, url, desc, color, footer, infoBonus ?? {});
+
+    if (!image.file) {
+        logger.warn({
+            prefix: "TOWER",
+            message: `${boss.name}: panneau introuvable, embed envoyé sans image`,
+        });
+        return { embed, file: null };
+    }
+
+    embed.setImage(`attachment://${image.name}`);
+    return {
+        embed,
+        file: new AttachmentBuilder(image.file),
+    };
 }
 
 function randomFooter(bossIndex) {
@@ -70,9 +90,13 @@ function randomHealDesc() {
 
 /**
  * Ajoute au embed les champs liés aux mécaniques de la saison 2
- * (faiblesse exploitée, progression du bouclier, bouclier brisé).
+ * (faiblesse exploitée, progression du bouclier, bouclier brisé) ainsi que les
+ * champs de découverte collective (première fois qu'une mécanique est trouvée).
  */
-function addCombatFields(embed, { weaknessMatch, criticalBonus, shield }) {
+function addCombatFields(
+    embed,
+    { weaknessMatch, criticalBonus, shield, weaknessRevealed, shieldRevealed },
+) {
     if (weaknessMatch) {
         embed.addFields({
             name: "⚡ Faiblesse exploitée !",
@@ -91,6 +115,22 @@ function addCombatFields(embed, { weaknessMatch, criticalBonus, shield }) {
         embed.addFields({
             name: "🛡️ Bouclier",
             value: `Progression : **${shield.shieldCurrent}**/${shield.threshold}`,
+            inline: true,
+        });
+    }
+
+    if (weaknessRevealed) {
+        embed.addFields({
+            name: "🔍 Faiblesse découverte !",
+            value: "La faiblesse du boss est désormais révélée à tout le monde.",
+            inline: true,
+        });
+    }
+
+    if (shieldRevealed) {
+        embed.addFields({
+            name: "🔍 Bouclier identifié !",
+            value: "La condition du bouclier est désormais révélée à tout le monde.",
             inline: true,
         });
     }
@@ -272,29 +312,29 @@ async function seasonTwo(
             currentBoss.id,
         );
 
-        const images = getBossImages(currentBoss, currentBossIndex);
+        currentBoss.isDiscovered = true;
         const descBoss = initDesc(
             MSG.BOSS[currentBossIndex].created,
             gameName,
             author,
         );
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/tower/${images.alive}`,
-        );
         const footerBoss = randomFooter(currentBossIndex);
+        const { embed, file } = bossEmbedWithImage(
+            currentBoss,
+            currentBossIndex,
+            {
+                title: `⚔️ Palier n°${currentBossIndex + 1} - ${currentBoss.name}`,
+                url: `https://store.steampowered.com/app/${appid}/`,
+                desc: descBoss,
+                color: "#ff0000",
+                footer: footerBoss,
+                infoBonus,
+            },
+        );
 
         await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `⚔️ Palier n°${currentBossIndex + 1} - ${currentBoss.name}`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descBoss,
-                    "#ff0000",
-                    footerBoss,
-                    infoBonus,
-                ).setImage(`attachment://${images.alive}`),
-            ],
-            files: [imgBoss],
+            embeds: [embed],
+            files: file ? [file] : [],
         });
         return interaction.editReply("Le boss arrive !");
     }
@@ -381,7 +421,6 @@ async function seasonTwo(
             currentBoss.id,
         );
 
-        const images = getBossImages(currentBoss, currentBossIndex);
         const descRejointBoss = initDesc(
             MSG.JOIN_BOSS,
             gameName,
@@ -390,21 +429,22 @@ async function seasonTwo(
             currentBossIndex + 1,
         );
         const footerRejointBoss = randomFooter(currentBossIndex);
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/tower/${images.alive}`,
+        const { embed, file } = bossEmbedWithImage(
+            currentBoss,
+            currentBossIndex,
+            {
+                title: `🏆 ${gameName} terminé !`,
+                url: `https://store.steampowered.com/app/${appid}/`,
+                desc: descRejointBoss,
+                color: "#ff0000",
+                footer: footerRejointBoss,
+                infoBonus,
+            },
         );
+
         await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `🏆 ${gameName} terminé !`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descRejointBoss,
-                    "#ff0000",
-                    footerRejointBoss,
-                    infoBonus,
-                ).setImage(`attachment://${images.alive}`),
-            ],
-            files: [imgBoss],
+            embeds: [embed],
+            files: file ? [file] : [],
         });
         return interaction.editReply(
             "Tu as rejoint le combat contre le boss !",
@@ -480,7 +520,7 @@ async function seasonTwo(
     });
 
     // Dégâts infligés
-    const baseDamage = process.env.DAMAGE || CONFIG.DAMAGE;
+    const baseDamage = Number(process.env.DAMAGE) || CONFIG.DAMAGE;
     const dmg = computeDamage({
         base: baseDamage,
         bonus: dmgBonus,
@@ -488,21 +528,40 @@ async function seasonTwo(
         criticalBonus,
     });
 
-    // Le joueur gagne les dégâts qu'il a lui-même infligés (hors bonus de bouclier).
-    await TowerStatsRepository.addDamage(userDb, SEASON, dmg);
+    // Découverte collective : le premier déclenchement révèle la mécanique à
+    // tout le monde (UPDATE conditionnel, donc idempotent).
+    const weaknessRevealed =
+        weaknessMatch &&
+        (await TowerRepository.markWeaknessDiscovered(currentBoss.id));
+    const shieldRevealed =
+        shield.matched &&
+        (await TowerRepository.markShieldDiscovered(currentBoss.id));
+    if (weaknessRevealed) currentBoss.weaknessDiscovered = true;
+    if (shieldRevealed) currentBoss.shieldDiscovered = true;
 
     // On tape (dégâts du joueur + dégâts de bris de bouclier)
     const totalDamage = dmg + (shield.breakDamage ?? 0);
+
+    // Le joueur gagne l'intégralité des dégâts appliqués au boss (bris inclus),
+    // sinon le classement sous-compte systématiquement les bris de bouclier.
+    await TowerStatsRepository.addDamage(userDb, SEASON, totalDamage);
+
     const oldHp = currentBoss.hp;
-    const newHp = oldHp - totalDamage;
+    // Plancher à 0 : un boss mort ne doit jamais descendre en négatif.
+    const newHp = Math.max(0, oldHp - totalDamage);
     currentBoss.hp = newHp;
     await TowerRepository.patchBoss(currentBoss.id, { hp: newHp });
 
     // si mort du boss
     if (newHp <= 0) {
         currentBoss.killedBy = userDb.id;
+        // Boss mort ⇒ tout est révélé, même si personne n'a trouvé.
+        currentBoss.weaknessDiscovered = true;
+        currentBoss.shieldDiscovered = true;
         await TowerRepository.patchBoss(currentBoss.id, {
             killedBy: userDb.id,
+            weaknessDiscovered: true,
+            shieldDiscovered: true,
         });
 
         // si dernier boss, fin de la saison
@@ -513,24 +572,23 @@ async function seasonTwo(
             });
             await endSeason(client, SEASON, guildId);
 
-            const images = getBossImages(currentBoss, currentBossIndex);
             const descEnd = initDesc(MSG.END, gameName, author);
-            const imgBoss = new AttachmentBuilder(
-                `data/img/event/tower/${images.dead}`,
+            const { embed, file } = bossEmbedWithImage(
+                currentBoss,
+                currentBossIndex,
+                {
+                    title: `🏆 ${gameName} terminé !`,
+                    url: `https://store.steampowered.com/app/${appid}/`,
+                    desc: descEnd,
+                    color: "#ff0000",
+                    footer: "La Tour est enfin pacifiée..",
+                    infoBonus,
+                },
             );
 
             await client.channels.cache.get(eventChannelId).send({
-                embeds: [
-                    initEmbed(
-                        `🏆 ${gameName} terminé !`,
-                        `https://store.steampowered.com/app/${appid}/`,
-                        descEnd,
-                        "#ff0000",
-                        "La Tour est enfin pacifiée..",
-                        infoBonus,
-                    ).setImage(`attachment://${images.dead}`),
-                ],
-                files: [imgBoss],
+                embeds: [embed],
+                files: file ? [file] : [],
             });
             return interaction.editReply("C'est fini pour toi aussi !");
         }
@@ -540,29 +598,28 @@ async function seasonTwo(
             message: `${author.user.tag} 100% ${gameName} (${appid}): tue le boss ${currentBoss.order}..`,
         });
 
-        const images = getBossImages(currentBoss, currentBossIndex);
         const descBossDead = initDesc(
             MSG.BOSS[currentBossIndex].killed,
             gameName,
             author,
         );
         const footerBossDead = randomFooter(currentBossIndex);
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/tower/${images.dead}`,
+        const { embed, file } = bossEmbedWithImage(
+            currentBoss,
+            currentBossIndex,
+            {
+                title: `🏆 ${gameName} terminé !`,
+                url: `https://store.steampowered.com/app/${appid}/`,
+                desc: descBossDead,
+                color: "#ff0000",
+                footer: footerBossDead,
+                infoBonus,
+            },
         );
 
         await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `🏆 ${gameName} terminé !`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descBossDead,
-                    "#ff0000",
-                    footerBossDead,
-                    infoBonus,
-                ).setImage(`attachment://${images.dead}`),
-            ],
-            files: [imgBoss],
+            embeds: [embed],
+            files: file ? [file] : [],
         });
         return interaction.editReply("Tu as vaincu le boss !");
     }
@@ -606,6 +663,8 @@ async function seasonTwo(
             ...shield,
             threshold: currentBoss.shieldThreshold,
         },
+        weaknessRevealed,
+        shieldRevealed,
     });
     embed.addFields({
         name: `${currentBoss.hp}/${currentBoss.maxHp}`,

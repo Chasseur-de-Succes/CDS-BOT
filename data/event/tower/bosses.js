@@ -3,7 +3,7 @@
  *
  * Les boss sont insérés en base au démarrage de la saison (`start`) à partir
  * de ces données. Les images sont résolues via `slug` dans
- * `data/img/event/tower/`.
+ * `data/img/event/tower/` (états `normal`, `locked`, `dead`).
  *
  * Types de faiblesse : GENRE, TAG, PUBLISHER, DEVELOPER, DECADE, LANGUAGE,
  * TITLE, ACHIEVEMENT, PLAYTIME, RELEASE_DATE, RARE_ACHIEVEMENT, CATEGORY,
@@ -28,7 +28,8 @@ module.exports = {
                 breakPercent: 0.1,
             },
             images: {
-                alive: "le_complice.jpg",
+                normal: "le_complice.jpg",
+                locked: "le_complice_locked.jpg",
                 dead: "le_complice_dead.jpg",
             },
         },
@@ -48,7 +49,8 @@ module.exports = {
                 breakPercent: 0.1,
             },
             images: {
-                alive: "le_deconnecte.jpg",
+                normal: "le_deconnecte.jpg",
+                locked: "le_deconnecte_locked.jpg",
                 dead: "le_deconnecte_dead.jpg",
             },
         },
@@ -65,7 +67,8 @@ module.exports = {
                 breakPercent: 0.1,
             },
             images: {
-                alive: "le_faux_prodige.jpg",
+                normal: "le_faux_prodige.jpg",
+                locked: "le_faux_prodige_locked.jpg",
                 dead: "le_faux_prodige_dead.jpg",
             },
         },
@@ -82,7 +85,8 @@ module.exports = {
                 breakPercent: 0.1,
             },
             images: {
-                alive: "l_alibi_familial.jpg",
+                normal: "l_alibi_familial.jpg",
+                locked: "l_alibi_familial_locked.jpg",
                 dead: "l_alibi_familial_dead.jpg",
             },
         },
@@ -99,7 +103,8 @@ module.exports = {
                 breakPercent: 0.1,
             },
             images: {
-                alive: "sam_blant.jpg",
+                normal: "sam_blant.jpg",
+                locked: "sam_blant_locked.jpg",
                 dead: "sam_blant_dead.jpg",
             },
         },

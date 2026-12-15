@@ -4,7 +4,6 @@ const {
     MESSAGE,
     PRIVATE_JOKES,
 } = require("../../../data/event/hole/constants.json");
-const HOLE_BOSSES = require("../../../data/event/hole/bosses");
 const { AttachmentBuilder } = require("discord.js");
 const { NEW_SALON } = require("../../constants");
 const {
@@ -14,6 +13,7 @@ const {
     TowerRepository,
 } = require("../../../repositories");
 const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
+const { getBossImage } = require("../common/bossImage");
 const { displayHealth } = require("../common/health");
 const {
     computeGameBonuses,
@@ -31,14 +31,31 @@ function randomJoke() {
 }
 
 /**
- * Résout les images d'un boss du Trou via son slug (repli sur l'ordre).
+ * Construit l'embed d'un boss du Trou avec son panneau visuel (normal / vaincu).
+ *
+ * @returns {{ embed: object, file: import("discord.js").AttachmentBuilder | null }}
  */
-function getBossImages(boss, season, order) {
-    const definitions = HOLE_BOSSES[season] ?? [];
-    const definition =
-        definitions.find((entry) => entry.slug === boss?.slug) ??
-        definitions[order];
-    return definition?.images ?? {};
+function bossEmbedWithImage(
+    boss,
+    order,
+    { title, url, desc, footer, color, infoBonus },
+) {
+    const image = getBossImage(boss, { event: "hole", order });
+    const embed = initEmbed(title, url, desc, color, footer, infoBonus ?? {});
+
+    if (!image.file) {
+        logger.warn({
+            prefix: "HOLE",
+            message: `${boss.name}: panneau introuvable, embed envoyé sans image`,
+        });
+        return { embed, file: null };
+    }
+
+    embed.setImage(`attachment://${image.name}`);
+    return {
+        embed,
+        file: new AttachmentBuilder(image.file),
+    };
 }
 
 function randomFooter(season) {
@@ -244,24 +261,20 @@ async function holeSeason(
         await HoleRepository.revealBoss(boss.id);
         await HoleStatsRepository.setCurrentBoss(userDb, season, boss.id);
 
-        const images = getBossImages(boss, season, 0);
+        boss.isDiscovered = true;
         const descBoss = initDesc(messages.BOSS.created, gameName, author);
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/hole/${images.alive}`,
-        );
+        const { embed, file } = bossEmbedWithImage(boss, 0, {
+            title: `🏆 ${gameName} terminé !`,
+            url: `https://store.steampowered.com/app/${appid}/`,
+            desc: descBoss,
+            color: "#ff0000",
+            footer: randomFooter(season),
+            infoBonus,
+        });
 
         await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `🏆 ${gameName} terminé !`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descBoss,
-                    "#ff0000",
-                    randomFooter(season),
-                    infoBonus,
-                ).setImage(`attachment://${images.alive}`),
-            ],
-            files: [imgBoss],
+            embeds: [embed],
+            files: file ? [file] : [],
         });
         return interaction.editReply("Quelque chose bouge au fond du Trou..");
     }
@@ -296,24 +309,19 @@ async function holeSeason(
         });
         await HoleStatsRepository.setCurrentBoss(userDb, season, boss.id);
 
-        const images = getBossImages(boss, season, 0);
         const descJoin = initDesc(messages.JOIN_BOSS, gameName, author);
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/hole/${images.alive}`,
-        );
+        const { embed, file } = bossEmbedWithImage(boss, 0, {
+            title: `🏆 ${gameName} terminé !`,
+            url: `https://store.steampowered.com/app/${appid}/`,
+            desc: descJoin,
+            color: "#ff0000",
+            footer: randomFooter(season),
+            infoBonus,
+        });
 
         await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `🏆 ${gameName} terminé !`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descJoin,
-                    "#ff0000",
-                    randomFooter(season),
-                    infoBonus,
-                ).setImage(`attachment://${images.alive}`),
-            ],
-            files: [imgBoss],
+            embeds: [embed],
+            files: file ? [file] : [],
         });
         return interaction.editReply(
             `Tu rejoins le combat contre ${boss.name} !`,
@@ -322,13 +330,14 @@ async function holeSeason(
 
     // Dégâts
     const dmg = computeDamage({
-        base: process.env.DAMAGE || config.DAMAGE,
+        base: Number(process.env.DAMAGE) || config.DAMAGE,
         bonus: bonuses.dmgBonus,
     });
     await HoleStatsRepository.addDamage(userDb, season, dmg);
 
     const oldHp = boss.hp;
-    const newHp = oldHp - dmg;
+    // Plancher à 0 : un boss mort ne doit jamais descendre en négatif.
+    const newHp = Math.max(0, oldHp - dmg);
     boss.hp = newHp;
     await HoleRepository.patchBoss(boss.id, { hp: newHp });
 
@@ -342,24 +351,19 @@ async function holeSeason(
         });
         await endHole(client, season, guildId);
 
-        const images = getBossImages(boss, season, 0);
         const descEnd = initDesc(messages.END, gameName, author);
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/hole/${images.dead}`,
-        );
+        const { embed, file } = bossEmbedWithImage(boss, 0, {
+            title: `🏆 ${gameName} terminé !`,
+            url: `https://store.steampowered.com/app/${appid}/`,
+            desc: descEnd,
+            color: "#ff0000",
+            footer: `${displayDepth({ currentDepth: newDepth })} | Le Trou est pacifié..`,
+            infoBonus,
+        });
 
         await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `🏆 ${gameName} terminé !`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descEnd,
-                    "#ff0000",
-                    `${displayDepth({ currentDepth: newDepth })} | Le Trou est pacifié..`,
-                    infoBonus,
-                ).setImage(`attachment://${images.dead}`),
-            ],
-            files: [imgBoss],
+            embeds: [embed],
+            files: file ? [file] : [],
         });
         return interaction.editReply("Le Trou est pacifié !");
     }
