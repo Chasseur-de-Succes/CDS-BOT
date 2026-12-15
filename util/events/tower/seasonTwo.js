@@ -286,7 +286,7 @@ async function seasonTwo(
         await client.channels.cache.get(eventChannelId).send({
             embeds: [
                 initEmbed(
-                    `🏆 ${gameName} terminé !`,
+                    `⚔️ Palier n°${currentBossIndex + 1} - ${currentBoss.name}`,
                     `https://store.steampowered.com/app/${appid}/`,
                     descBoss,
                     "#ff0000",
@@ -413,8 +413,11 @@ async function seasonTwo(
 
     // si aucun tag ni genre du mois n'a été trouvé, il y a une petite chance
     // que le jeu soigne le boss au lieu de le blesser.
-    const HEAL_CHANCE =
-        parseFloat(process.env.HEAL_CHANCE) || CONFIG.HEAL_CHANCE;
+    // Chance de soin du boss (0 désactivable via HEAL_CHANCE=0)
+    const healChanceEnv = parseFloat(process.env.HEAL_CHANCE);
+    const HEAL_CHANCE = Number.isFinite(healChanceEnv)
+        ? healChanceEnv
+        : CONFIG.HEAL_CHANCE;
     const willAttemptHeal = !isHiddenApp && !isMonthlyGenre && !isMonthlyTag;
     const healTriggered = willAttemptHeal && Math.random() < HEAL_CHANCE;
 

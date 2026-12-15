@@ -68,7 +68,22 @@ async function start(interaction) {
 
     // nouvelle saison = dernière saison connue + 1 (0 si aucune)
     const latestTower = await TowerRepository.findLatestByGuildId(guildId);
-    const season = latestTower ? latestTower.season + 1 : 0;
+    let season = latestTower ? latestTower.season + 1 : 0;
+
+    // sur une base neuve, on démarre directement sur la plus ancienne saison réellement définie.
+    if (!latestTower) {
+        const definedSeasons = Object.keys(TOWER_BOSSES)
+            .map(Number)
+            .filter((s) => Array.isArray(HOLE_BOSSES[s]))
+            .sort((a, b) => a - b);
+
+        if (definedSeasons.length > 0) {
+            logger.warn(
+                `.. aucune saison en base, démarrage sur la saison ${definedSeasons[0]}`,
+            );
+            season = definedSeasons[0];
+        }
+    }
 
     // Définitions des boss de la saison
     const towerBosses = TOWER_BOSSES[season];
@@ -136,8 +151,14 @@ async function start(interaction) {
         NEW_SALON.EVENT_TOWER,
     );
     const eventChannel = interaction.client.channels.cache.get(eventChannelId);
-    const intro = MESSAGE[String(season)]?.INTRO;
-    if (eventChannel && intro) {
+    const seasonMessages = MESSAGE[String(season)];
+    const introContent = seasonMessages?.INTRO_CONTENT;
+    const intro = seasonMessages?.INTRO;
+
+    if (eventChannel && introContent && introContent.length <= 2000) {
+        // Message d'ambiance en texte brut (titres Markdown, pas d'embed)
+        await eventChannel.send({ content: introContent });
+    } else if (eventChannel && intro) {
         const embed = new EmbedBuilder()
             .setTitle(`🗼 Saison ${season} commencée !`)
             .setColor("#DC8514")

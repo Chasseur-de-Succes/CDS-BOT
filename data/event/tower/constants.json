@@ -434,7 +434,8 @@
             ]
         },
         "2": {
-            "INTRO": "[S2] La Tour est envahie par les tricheurs. En complétant un jeu à 100 %, vous gagnez de l'énergie pour les affronter. (texte à écrire)",
+            "INTRO": "La Tour est envahie par les tricheurs. En complétant un jeu à 100 %, vous gagnez de l'énergie pour les affronter.",
+            "INTRO_CONTENT": "# 🗼 La Tour des Faux-Semblants\n\nAprès quelques heures de marche, une grande tour se dresse enfin devant vous. Impossible de la manquer.\n\n────────────────────\n\n## 🪜 Les étages\n\nUn long escalier grimpe le long de la tour. Une odeur épouvantable en descend : transpiration, nourriture oubliée, linge sale.\n\nBoîtes de pizza, canettes vides et chaussettes abandonnées traînent dès les premières marches. Quelqu'un vit là-haut… et n'a visiblement pas ouvert une fenêtre depuis un moment.\n\n────────────────────\n\n## 🕳️ Le trou\n\nAu pied de la tour, vous remarquez un petit trou, entouré de 💩. La terre y semble friable : il serait possible de **creuser**.\n\nÀ côté, quelques trophées dorés gisent dans la poussière. Mous au toucher… et l'un d'eux porte une marque de morsure. Ouf : c'est du chocolat.\n\nVoilà pourquoi personne n'a jamais tenté de les voler.\n\nVous ressentez une légère vibration lorsque vous vous en approchez…\n\n*À défaut d'être traités comme des **héros**, certains jeux n'en ont pas le mérite et finissent **jetés** aux oubliettes, direction le **hall des zéros**.*\n\n────────────────────\n\n## ⚔️ Vous n'êtes plus des débutants\n\nVous avez déjà gravi la tour : **Cyborg**, **Tigrou**, **Nanaki** et **Sqweeb** sont tombés un par un.\n\nCes combats vous ont aguerri. Depuis la dernière tour, **vos coups font plus mal** !\n\n────────────────────\n\n## 🧭 Votre choix\n\nDeux voies s'offrent à vous. À chaque jeu validé, c'est vous qui choisissez : **grimper la tour**, ou **creuser le trou**.",
             "FIRST": "En complétant **${gameName}**, ${author} franchit le premier étage de la Tour !",
             "ETAGE": "En complétant **${gameName}**, ${author} monte d'un étage !",
             "HIT": "En complétant **${gameName}**, ${author} inflige des dégâts à `${boss}` !",
@@ -449,28 +450,28 @@
                         "Complice un jour..",
                         "C'est pas moi, c'est lui"
                     ],
-                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°1**. `Le Complice` sort de l'ombre !",
+                    "created": "**Deux joueurs**, côte à côte, sur la même partie. L'un joue normalement. L'autre **traverse les murs** et enchaîne les éliminations impossibles.\n\nLe premier garde les mains bien en évidence, comme pour prouver qu'il n'a rien à se reprocher. Sur le bureau, un cadre photo : les deux compères, **bras dessus, bras dessous**.\n\n« Eh ! C'est pas moi ! Je suis juste tombé dans une partie avec un **cheater** ! Je le connais même pas ! »\n\nSon voisin, masque d'**Anonymous** sur le visage, continue de jouer tranquillement.\n\n*${author} débarque au palier n°1 après avoir terminé **${gameName}**.*",
                     "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `Le Complice` !",
                     "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `Le Complice` !",
                     "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°1**, mais `Le Complice` est déjà vaincu."
                 },
                 {
                     "footer": ["Reconnecte-toi..", "C'est un bug, promis"],
-                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°2**. `Le Déconnecté` apparaît dans une lueur instable !",
+                    "created": "**Câbles arrachés**, écrans qui clignotent dans tous les sens : la pièce est un champ de bataille. Au milieu de ce bazar, un joueur avachi, une manette dans une main et un **câble internet débranché** dans l'autre, l'air complètement perdu.\n\nDeux messages se succèdent sur son écran : « CONNEXION PERDUE »… puis « **SUCCÈS DÉBLOQUÉS !** ». Quelques trophées flottent autour du moniteur, comme tombés du ciel.\n\nIl vous remarque enfin et hausse les épaules.\n\n« Ah bah voilà… Encore un succès qui s'est débloqué pendant que j'étais déconnecté. J'y peux rien, moi ! »\n\n*${author} débarque au palier n°2 après avoir terminé **${gameName}**.*",
                     "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `Le Déconnecté` !",
                     "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `Le Déconnecté` !",
                     "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°2**, mais `Le Déconnecté` est déjà vaincu."
                 },
                 {
                     "footer": ["GG ez", "C'était facile, non ?"],
-                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°3**. `Le Faux Prodige` fanfaronne !",
+                    "created": "Une salle d'entraînement : **chronomètres** aux murs, records affichés partout, fauteuil gamer au centre. Un joueur maigre aux cheveux gras y joue **un bandeau sur les yeux**, très fier de lui.\n\nSur son écran, deux fenêtres trahissent le numéro : « **VITESSE DU JEU : 10 %** » et « **GOD MODE : ACTIVÉ** ». Son personnage avance au ralenti et ne subit aucun dégât.\n\nIl relève son bandeau et vous adresse un grand sourire.\n\n« Je préfère jouer avec un peu de difficulté. Sinon, ce serait trop facile pour moi. »\n\n*${author} débarque au palier n°3 après avoir terminé **${gameName}**.*",
                     "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `Le Faux Prodige` !",
                     "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `Le Faux Prodige` !",
                     "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°3**, mais `Le Faux Prodige` est déjà vaincu."
                 },
                 {
                     "footer": ["C'est mon cousin !", "Il a joué à ma place"],
-                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°4**. `L'Alibi Familial` arrive avec toute sa famille !",
+                    "created": "Une chambre pleine de consoles, de boîtes de jeux et de linge sale. Le plus jeune joue tranquillement, manette en main. L'autre, bien plus âgé, devient **livide** en vous voyant.\n\nIl se cache aussitôt derrière le gamin et le pousse devant lui.\n\n« C'est pas moi ! C'est mon frère ! »\n\nUn temps d'hésitation.\n\n« Enfin non, mon cousin ! Attendez… ma petite sœur ! Bref, c'est **quelqu'un de ma famille** ! »\n\nLe plus jeune ne réagit même pas. Sur son tee-shirt : « **TRAINER** ». Il fixe le vide, comme s'il avait déjà entendu cette excuse des centaines de fois.\n\n*${author} débarque au palier n°4 après avoir terminé **${gameName}**.*",
                     "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `L'Alibi Familial` !",
                     "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `L'Alibi Familial` !",
                     "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°4**, mais `L'Alibi Familial` est déjà vaincu."
@@ -480,7 +481,7 @@
                         "SAM a encore frappé",
                         "Achievement unlocked: triche"
                     ],
-                    "created": "En complétant **${gameName}**, ${author} arrive au **palier n°5**. `SAM-blant de Gamer` débarque, armé de ses succès truqués !",
+                    "created": "Une pièce où l'on ne marche plus : **trophées, médailles et captures de succès** recouvrent les murs, débordent des étagères et s'entassent au sol. À croire que le propriétaire a terminé tous les jeux jamais créés.\n\nAu milieu, un type affalé dans son fauteuil : cheveux gras, lunettes épaisses de travers, tee-shirt taché. Des canettes vides et des restes de repas jonchent le sol.\n\nIl se redresse péniblement et ajuste ses lunettes.\n\n« Vous avez vu ça ? Tous ces succès ! Ça demande du talent, ce genre de choses. »\n\nSur son écran, une fenêtre est restée ouverte : « **Steam Achievement Manager** ». Il s'empresse de la réduire et reprend sa pose de champion.\n\n« Quoi ? Vous avez un problème avec les joueurs qui **réussissent** ? »\n\n*${author} débarque au palier n°5 après avoir terminé **${gameName}**.*",
                     "joined": "En complétant **${gameName}**, ${author} rejoint le combat contre `SAM-blant de Gamer` !",
                     "killed": "En complétant **${gameName}**, ${author} porte le coup fatal à `SAM-blant de Gamer` !",
                     "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°5**, mais `SAM-blant de Gamer` est déjà vaincu."
