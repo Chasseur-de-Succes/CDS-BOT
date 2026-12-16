@@ -2,8 +2,9 @@
  * Définitions des boss de la Tour, par saison.
  *
  * Les boss sont insérés en base au démarrage de la saison (`start`) à partir
- * de ces données. Les images sont résolues via `slug` dans
- * `data/img/event/tower/` (états `normal`, `locked`, `dead`).
+ * de ces données. L'image carrée est résolue via `slug` dans
+ * `data/img/event/tower/<slug>.<ext>` ; l'état « vaincu » est produit à
+ * l'affichage (désaturation + tampon « BANNI »).
  *
  * Types de faiblesse : GENRE, TAG, PUBLISHER, DEVELOPER, DECADE, LANGUAGE,
  * TITLE, ACHIEVEMENT, PLAYTIME, RELEASE_DATE, RARE_ACHIEVEMENT, CATEGORY,
@@ -27,11 +28,6 @@ module.exports = {
                 threshold: 3,
                 breakPercent: 0.1,
             },
-            images: {
-                normal: "le_complice.jpg",
-                locked: "le_complice_locked.jpg",
-                dead: "le_complice_dead.jpg",
-            },
         },
         {
             name: "Le Déconnecté",
@@ -48,11 +44,6 @@ module.exports = {
                 threshold: 4,
                 breakPercent: 0.1,
             },
-            images: {
-                normal: "le_deconnecte.jpg",
-                locked: "le_deconnecte_locked.jpg",
-                dead: "le_deconnecte_dead.jpg",
-            },
         },
         {
             name: "Le Faux Prodige",
@@ -65,11 +56,6 @@ module.exports = {
                 value: 85,
                 threshold: 5,
                 breakPercent: 0.1,
-            },
-            images: {
-                normal: "le_faux_prodige.jpg",
-                locked: "le_faux_prodige_locked.jpg",
-                dead: "le_faux_prodige_dead.jpg",
             },
         },
         {
@@ -84,11 +70,6 @@ module.exports = {
                 threshold: 6,
                 breakPercent: 0.1,
             },
-            images: {
-                normal: "l_alibi_familial.jpg",
-                locked: "l_alibi_familial_locked.jpg",
-                dead: "l_alibi_familial_dead.jpg",
-            },
         },
         {
             name: "SAM-blant de Gamer",
@@ -101,11 +82,6 @@ module.exports = {
                 value: "cheat,hack,sam",
                 threshold: 3,
                 breakPercent: 0.1,
-            },
-            images: {
-                normal: "sam_blant.jpg",
-                locked: "sam_blant_locked.jpg",
-                dead: "sam_blant_dead.jpg",
             },
         },
     ],

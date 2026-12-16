@@ -2,6 +2,12 @@ update.txt
 note.txt
 archives
 
+# Previews générées par tools/thumb-preview.js
+preview-thumbs.html
+
+# Vignettes de boss générées à la demande (cache local)
+data/img/event/*/thumb/
+
 # Created by https://www.toptal.com/developers/gitignore/api/node,vim,visualstudiocode
 # Edit at https://www.toptal.com/developers/gitignore?templates=node,vim,visualstudiocode
 
