@@ -660,7 +660,7 @@ async function seasonTwo(
         return interaction.editReply({
             embeds: [
                 initEmbed(
-                    `🏆 ${gameName} terminé !`,
+                    `💀 Palier n°${currentBossIndex + 1} - ${currentBoss.name} vaincu`,
                     `https://store.steampowered.com/app/${appid}/`,
                     descKilled,
                     "#ff0000",
