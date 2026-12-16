@@ -110,7 +110,7 @@ function buildHtml() {
 </head>
 <body>
 <h1>Vignettes des boss</h1>
-<p>Images 256×256 utilisées dans le thumbnail du feed, générées à la demande par <code>util/events/common/bossImage.js</code>.</p>
+<p>Images 512×512 utilisées comme image d'embed, générées à la demande par <code>util/events/common/bossImage.js</code>.</p>
 ${buildSections()}
 </body>
 </html>

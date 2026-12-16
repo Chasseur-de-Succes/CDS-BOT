@@ -6,11 +6,12 @@ const HOLE_BOSSES = require("../../../data/event/hole/bosses");
 
 const IMAGES_ROOT = path.join(__dirname, "../../../data/img/event");
 
-// Taille carrée de la vignette envoyée dans l'embed Discord.
-const THUMB_SIZE = 256;
-// Tampon « BANNI » : proportion du côté de la vignette.
+// Côté maximal de l'image envoyée dans l'embed Discord (affichage large).
+// L'image source peut être carrée ou portrait : ses proportions sont conservées.
+const IMAGE_MAX_SIDE = 512;
+// Tampon « BANNI » : proportion du plus petit côté de l'image.
 const STAMP_RATIO = 0.19;
-// Formats acceptés pour l'image carrée fournie en amont.
+// Formats acceptés pour l'image fournie en amont.
 const SOURCE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 
 const EVENTS = {
@@ -60,19 +61,19 @@ const STAMP_TEXT = {
 const STAMP_BASE = 256;
 
 /**
- * Tampon « BANNI » posé en diagonale sur la vignette d'un boss vaincu.
- * Le SVG est dessiné à la taille de la vignette pour rester net.
+ * Tampon « BANNI » posé en diagonale sur l'image d'un boss vaincu.
+ * Le SVG est dessiné à la taille de l'image pour rester net.
  */
-function buildStamp() {
-    const size = THUMB_SIZE;
+function buildStamp(width, height) {
+    const size = Math.min(width, height);
     const scale = size / STAMP_BASE;
-    const fontSize = Math.round(STAMP_BASE * STAMP_RATIO);
-    const boxW = Math.round(STAMP_BASE * 0.86);
-    const boxH = Math.round(fontSize * 1.7);
+    // Dimensions dans l'espace de référence ; le groupe applique `scale`.
+    const boxW = Math.round(STAMP_BASE * 0.9);
+    const boxH = Math.round(STAMP_BASE * STAMP_RATIO * 1.7);
     const stroke = Math.max(3, Math.round(STAMP_BASE * 0.022));
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  <g transform="translate(${size / 2} ${size / 2}) rotate(-16) scale(${scale})">
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <g transform="translate(${width / 2} ${height / 2}) rotate(-16) scale(${scale})">
     <rect x="${-boxW / 2}" y="${-boxH / 2}" width="${boxW}" height="${boxH}" rx="${Math.round(STAMP_BASE * 0.03)}"
           fill="#0b0e13" fill-opacity=".45" stroke="#d42a36" stroke-width="${stroke}"/>
     <path transform="translate(${-STAMP_TEXT.cx} ${-STAMP_TEXT.cy})" d="${STAMP_TEXT.path}" fill="#e63946"/>
@@ -80,7 +81,7 @@ function buildStamp() {
 </svg>`;
 }
 
-/** Écrit la vignette si absente ou plus ancienne que sa source. */
+/** Écrit l'image si absente ou plus ancienne que sa source. */
 function needsRender(thumbFile, ...sources) {
     if (!fs.existsSync(thumbFile)) return true;
     const thumbTime = fs.statSync(thumbFile).mtimeMs;
@@ -92,25 +93,39 @@ function needsRender(thumbFile, ...sources) {
 async function renderThumb(source, thumbFile, { dead = false } = {}) {
     fs.mkdirSync(path.dirname(thumbFile), { recursive: true });
 
-    let pipeline = sharp(source).resize(THUMB_SIZE, THUMB_SIZE, {
-        fit: "cover",
-    });
+    // Conserve les proportions : l'image peut être carrée ou portrait.
+    const { data, info } = await sharp(source)
+        .resize({
+            width: IMAGE_MAX_SIDE,
+            height: IMAGE_MAX_SIDE,
+            fit: "inside",
+        })
+        .png()
+        .toBuffer({ resolveWithObject: true });
 
+    let pipeline = sharp(data);
     if (dead) {
         pipeline = pipeline
             .modulate({ saturation: 0.15, brightness: 0.82 })
-            .composite([{ input: Buffer.from(buildStamp()) }]);
+            .composite([
+                {
+                    input: Buffer.from(
+                        buildStamp(info.width, info.height),
+                    ),
+                },
+            ]);
     }
 
     await pipeline.png().toFile(thumbFile);
 }
 
 /**
- * Résout la vignette carrée d'un boss pour le feed.
+ * Résout l'image carrée d'un boss pour le feed.
  *
- * L'image carrée est fournie en amont dans `data/img/event/<event>/<slug>.<ext>`.
+ * L'image est fournie en amont dans `data/img/event/<event>/<slug>.<ext>`.
+ * Ses proportions sont conservées (carré ou portrait).
  * Pour un boss vaincu (`hp <= 0`), une variante `<slug>_dead.<ext>` est utilisée
- * si elle existe ; sinon la vignette normale est désaturée et tamponnée
+ * si elle existe ; sinon l'image normale est désaturée et tamponnée
  * « BANNI ».
  *
  * @param {object} boss instance TowerBoss / HoleBoss
@@ -156,7 +171,7 @@ async function getBossThumbnail(boss, { event = "tower", order } = {}) {
     } catch (error) {
         logger.warn({
             prefix: "BOSS",
-            message: `vignette impossible pour ${slug} (${event}) : ${error.message}`,
+            message: `image impossible pour ${slug} (${event}) : ${error.message}`,
         });
         return { file: source, name: path.basename(source), state };
     }

@@ -2,9 +2,9 @@
  * Définitions des boss de la Tour, par saison.
  *
  * Les boss sont insérés en base au démarrage de la saison (`start`) à partir
- * de ces données. L'image carrée est résolue via `slug` dans
- * `data/img/event/tower/<slug>.<ext>` ; l'état « vaincu » est produit à
- * l'affichage (désaturation + tampon « BANNI »).
+ * de ces données. L'image est résolue via `slug` dans
+ * `data/img/event/tower/<slug>.<ext>` (carrée ou portrait) ; l'état « vaincu »
+ * est produit à l'affichage (désaturation + tampon « BANNI »).
  *
  * Types de faiblesse : GENRE, TAG, PUBLISHER, DEVELOPER, DECADE, LANGUAGE,
  * TITLE, ACHIEVEMENT, PLAYTIME, RELEASE_DATE, RARE_ACHIEVEMENT, CATEGORY,

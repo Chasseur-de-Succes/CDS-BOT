@@ -29,8 +29,8 @@ const ACTIONS_FIELD = "📜 Dernières actions";
 // "guildId:season" -> { timer, running, dirty }
 const pendingRefresh = new Map();
 // "guildId:season" -> { tower: { key, url }, hole: { key, url } }
-// Permet de réutiliser l'URL CDN des vignettes et de ne les re-uploader que
-// lorsque le boss change (ou au premier refresh après un redémarrage).
+// Permet de réutiliser l'URL CDN des images de boss et de ne les re-uploader
+// que lorsque le boss change (ou au premier refresh après un redémarrage).
 const thumbCache = new Map();
 
 function refreshKey(guildId, season) {
@@ -361,6 +361,7 @@ function enforceBudget(embeds) {
 
 /**
  * Construit les embeds du feed à partir de l'état courant en base.
+ * Les images carrées des boss sont posées en image d'embed.
  *
  * @returns {Promise<{
  *   tower: object | null,
@@ -521,7 +522,7 @@ function updateThumbCache(guildId, season, message, thumbnails) {
     for (const thumb of thumbnails) {
         next[thumb.scope] = {
             key: thumb.key,
-            url: message.embeds[thumb.embedIndex]?.thumbnail?.url ?? null,
+            url: message.embeds[thumb.embedIndex]?.image?.url ?? null,
         };
     }
     thumbCache.set(key, next);
@@ -559,7 +560,7 @@ async function createEventFeed(
         );
 
         for (const thumb of thumbnails) {
-            embeds[thumb.embedIndex].setThumbnail(`attachment://${thumb.name}`);
+            embeds[thumb.embedIndex].setImage(`attachment://${thumb.name}`);
         }
 
         const payload = { embeds };
@@ -694,7 +695,7 @@ async function refreshEventFeed(client, guildId, season) {
         const payload = { embeds };
         if (needsUpload) {
             for (const thumb of thumbnails) {
-                embeds[thumb.embedIndex].setThumbnail(
+                embeds[thumb.embedIndex].setImage(
                     `attachment://${thumb.name}`,
                 );
             }
@@ -707,7 +708,7 @@ async function refreshEventFeed(client, guildId, season) {
             for (const thumb of thumbnails) {
                 const url = cache[thumb.scope]?.url;
                 if (url) {
-                    embeds[thumb.embedIndex].setThumbnail(url);
+                    embeds[thumb.embedIndex].setImage(url);
                 }
             }
             if (message && message.attachments.size > 0) {

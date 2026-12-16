@@ -1,9 +1,9 @@
 /**
  * Définitions des boss du Trou, par saison.
  *
- * Un seul boss : Camper Hunter. L'image carrée est résolue via `slug` dans
- * `data/img/event/hole/<slug>.<ext>` ; l'état « vaincu » est produit à
- * l'affichage (désaturation + tampon « BANNI »).
+ * Un seul boss : Camper Hunter. L'image est résolue via `slug` dans
+ * `data/img/event/hole/<slug>.<ext>` (carrée ou portrait) ; l'état « vaincu »
+ * est produit à l'affichage (désaturation + tampon « BANNI »).
  */
 module.exports = {
     2: [
