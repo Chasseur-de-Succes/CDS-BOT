@@ -45,24 +45,37 @@ function findSource(dir, slug, suffix = "") {
 }
 
 /**
+ * « BANNI » converti en tracé vectoriel depuis `data/fonts/Oxanium-SemiBold.ttf`.
+ * sharp (resvg) ne rend pas le texte SVG dans l'image Docker : le tracé est donc
+ * embarqué tel quel, sans dépendance à une police au runtime.
+ */
+const STAMP_TEXT = {
+    path: "M20.92 0L4.17 0L4.17-33.81L19.94-33.81Q27.93-33.81 27.93-25.82L27.93-22.74Q27.93-21.07 26.95-19.89L25.23-17.84L27.29-16.12Q28.91-14.80 28.91-12.20L28.91-7.99Q28.91 0 20.92 0M10.14-14.80L10.14-5.44L20.78-5.44Q22.93-5.44 22.93-7.55L22.93-12.69Q22.93-14.80 20.78-14.80L10.14-14.80M10.14-28.37L10.14-20.24L19.80-20.24Q21.95-20.24 21.95-22.39L21.95-26.26Q21.95-28.37 19.80-28.37L10.14-28.37M41.52 0L40.73-1.18L51.17-33.81L60.48-33.81L70.87-1.18L70.13 0L65.09 0L62.78-7.45L48.82-7.45L46.47 0L41.52 0M55.33-28.37L50.48-12.89L61.17-12.89L56.27-28.37L55.33-28.37M89.94 0L83.96 0L83.96-33.81L90.48-33.81L105.47-9.70L105.47-33.81L111.45-33.81L111.45 0L104.98 0L89.94-24.11L89.94 0M133.76 0L127.78 0L127.78-33.81L134.30-33.81L149.29-9.70L149.29-33.81L155.27-33.81L155.27 0L148.80 0L133.76-24.11L133.76 0M177.58 0L171.60 0L171.60-33.81L177.58-33.81",
+    // Centre du tracé, à ramener sur l'origine du tampon.
+    cx: 90.872,
+    cy: -16.905,
+};
+
+// Espace de dessin de référence du tampon.
+const STAMP_BASE = 256;
+
+/**
  * Tampon « BANNI » posé en diagonale sur la vignette d'un boss vaincu.
  * Le SVG est dessiné à la taille de la vignette pour rester net.
  */
 function buildStamp() {
     const size = THUMB_SIZE;
-    const fontSize = Math.round(size * STAMP_RATIO);
-    const letterSpacing = Math.round(size * 0.03);
-    const boxW = Math.round(size * 0.86);
+    const scale = size / STAMP_BASE;
+    const fontSize = Math.round(STAMP_BASE * STAMP_RATIO);
+    const boxW = Math.round(STAMP_BASE * 0.86);
     const boxH = Math.round(fontSize * 1.7);
-    const stroke = Math.max(3, Math.round(size * 0.022));
+    const stroke = Math.max(3, Math.round(STAMP_BASE * 0.022));
 
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  <g transform="translate(${size / 2} ${size / 2}) rotate(-16)">
-    <rect x="${-boxW / 2}" y="${-boxH / 2}" width="${boxW}" height="${boxH}" rx="${Math.round(size * 0.03)}"
+  <g transform="translate(${size / 2} ${size / 2}) rotate(-16) scale(${scale})">
+    <rect x="${-boxW / 2}" y="${-boxH / 2}" width="${boxW}" height="${boxH}" rx="${Math.round(STAMP_BASE * 0.03)}"
           fill="#0b0e13" fill-opacity=".45" stroke="#d42a36" stroke-width="${stroke}"/>
-    <text x="0" y="${Math.round(fontSize * 0.36)}" font-family="Oxanium, Arial, sans-serif"
-          font-size="${fontSize}" font-weight="700" letter-spacing="${letterSpacing}"
-          text-anchor="middle" fill="#e63946">BANNI</text>
+    <path transform="translate(${-STAMP_TEXT.cx} ${-STAMP_TEXT.cy})" d="${STAMP_TEXT.path}" fill="#e63946"/>
   </g>
 </svg>`;
 }
@@ -135,7 +148,8 @@ async function getBossThumbnail(boss, { event = "tower", order } = {}) {
     try {
         // Une source « dead » dédiée est déjà mise en scène : pas de tampon.
         const needsStamp = state === "dead" && !deadSource;
-        if (needsRender(thumbFile, source, deadSource)) {
+        // `__filename` invalide le cache quand le rendu du tampon change.
+        if (needsRender(thumbFile, source, deadSource, __filename)) {
             await renderThumb(source, thumbFile, { dead: needsStamp });
         }
         return { file: thumbFile, name: thumbName, state };

@@ -148,16 +148,14 @@ const validerJeu = async (interaction, options) => {
     const eventStart = currentTower?.start ?? hole?.start;
     const steamResult = devSkipSteam
         ? {
-              gameName:
-                  (await GameRepository.findByAppid(appid))?.name ??
-                  `Jeu ${appid}`,
+              gameName: (await GameRepository.findByAppid(appid))?.name,
               hasAllAchievements: true,
               finishedAfterStart: true,
               firstUnlock: null,
           }
         : await client.hasAllAchievementsAfterDate(steamId, appid, eventStart);
 
-    const {
+    let {
         error,
         noAchievements,
         gameName,
@@ -165,6 +163,15 @@ const validerJeu = async (interaction, options) => {
         firstUnlock,
         finishedAfterStart,
     } = steamResult;
+
+    // Le nom peut manquer (mode DEV_SKIP_STEAM, jeu absent de la base, réponse
+    // Steam incomplète) : on le récupère via appdetails. Le résultat est
+    // généralement déjà en cache depuis l'autocomplete.
+    let appBasic = null;
+    if (!gameName) {
+        appBasic = await client.getAppBasic(appid);
+        gameName = appBasic?.name ?? `Jeu ${appid}`;
+    }
 
     if (devSkipSteam) {
         logger.warn(
@@ -274,6 +281,25 @@ ${ASCII_NOT_100}`,
             target === "hole" ? "#6B4F2A" : "#DC8514",
         );
 
+    // Ajoute le jeu en base s'il n'y est pas encore (jeu trouvé via Steam).
+    // Volontairement non bloquant : la validation ne doit ni attendre ni
+    // échouer à cause de cette écriture.
+    const ensureGameInDb = async () => {
+        try {
+            const basic = appBasic ?? (await client.getAppBasic(appid));
+            await GameRepository.insertIfMissing({
+                appid,
+                name: basic?.name ?? gameName,
+                type: basic?.type ?? "game",
+                hasAchievements: !devSkipSteam,
+            });
+        } catch (err) {
+            logger.warn(
+                `.. impossible d'ajouter le jeu ${appid} en base : ${err.message ?? err}`,
+            );
+        }
+    };
+
     const validateTower = async (replyInteraction) => {
         // Saison 0 : obsolète depuis le passage à PostGre
         if (season === 0) {
@@ -291,6 +317,7 @@ ${ASCII_NOT_100}`,
         }
 
         await TowerStatsRepository.completeGames(userDb, season, appid);
+        ensureGameInDb();
         await logValidation("tower");
 
         // Saison 1 : Tour à 4 paliers
@@ -322,6 +349,7 @@ ${ASCII_NOT_100}`,
 
     const validateHole = async (replyInteraction, cacaReason = null) => {
         await HoleStatsRepository.completeGames(userDb, season, appid);
+        ensureGameInDb();
         await logValidation("hole");
         return holeSeason(
             client,

@@ -387,7 +387,7 @@ async function seasonTwo(
         );
 
         const descPalierBoss = initDesc(
-            MSG.DEAD_BOSS,
+            MSG.BOSS[currentBossIndex].dead,
             gameName,
             author,
             currentBoss.name,
@@ -625,8 +625,17 @@ async function seasonTwo(
                 "tower",
                 `💀 **${author}** terrasse **${currentBoss.name}** avec **${gameName}**`,
             );
+            const descEnd = initDesc(MSG.END, gameName, author, currentBoss.name);
+            const embedEnd = initEmbed(
+                `🏆 ${gameName} terminé !`,
+                `https://store.steampowered.com/app/${appid}/`,
+                descEnd,
+                "#ff0000",
+                randomFooter(currentBossIndex),
+                infoBonus,
+            );
             await endSeason(client, SEASON, guildId);
-            return interaction.editReply("C'est fini pour toi aussi !");
+            return interaction.editReply({ embeds: [embedEnd] });
         }
 
         logger.info({
@@ -641,7 +650,25 @@ async function seasonTwo(
             "tower",
             `💀 **${author}** terrasse **${currentBoss.name}** avec **${gameName}**`,
         );
-        return interaction.editReply("Tu as vaincu le boss !");
+        const descKilled = initDesc(
+            MSG.BOSS[currentBossIndex].killed,
+            gameName,
+            author,
+            currentBoss.name,
+            currentBossIndex + 1,
+        );
+        return interaction.editReply({
+            embeds: [
+                initEmbed(
+                    `🏆 ${gameName} terminé !`,
+                    `https://store.steampowered.com/app/${appid}/`,
+                    descKilled,
+                    "#ff0000",
+                    randomFooter(currentBossIndex),
+                    infoBonus,
+                ),
+            ],
+        });
     }
 
     logger.info({
