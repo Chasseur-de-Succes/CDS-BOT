@@ -1,7 +1,7 @@
 const moment = require("moment");
-const { EmbedBuilder } = require("discord.js");
 const { SEASONS } = require("../../../data/event/tower/constants.json");
 const { TowerRepository } = require("../../../repositories");
+const { refreshEventFeed } = require("../common/eventFeed");
 
 /**
  * Récupère les métadonnées Steam utiles aux bonus, faiblesses et boucliers.
@@ -201,7 +201,7 @@ async function computeGameBonuses({
         step++;
 
         if (hidden.isHiddenApp) {
-            bonusLog = `> -- jeu caché de \`${hidden.hiddenMap[hidden.appidStr]})\n`;
+            bonusLog = `> -- jeu caché de \`${hidden.hiddenMap[hidden.appidStr]}\`\n`;
         }
         if (monthly.isMonthlyGenre) {
             bonusLog += `> -- genre du mois (${monthly.genresFound})\n`;
@@ -250,25 +250,18 @@ async function computeGameBonuses({
 }
 
 /**
- * Met à jour le message d'indice mensuel quand un genre/tag vient d'être trouvé.
+ * Marque les champs de l'indice mensuel trouvés, puis rafraîchit le feed
+ * (l'indice y est affiché dans son propre embed).
+ *
+ * @param {object} client
+ * @param {string} guildId
+ * @param {number} season
+ * @param {object[]} matches champs trouvés par le jeu validé
  */
-async function markMonthlyFieldsFound(
-    client,
-    eventChannelId,
-    monthlyFields,
-    matches,
-) {
-    const idMsg = monthlyFields[0]?.idMsg;
+async function markMonthlyFieldsFound(client, guildId, season, matches) {
     const newlyFound = matches.filter((field) => !field.found);
 
-    if (matches.length === 0 || !idMsg || newlyFound.length === 0) return;
-
-    const msgClue = await client.channels.cache
-        .get(eventChannelId)
-        .messages.fetch(idMsg)
-        .catch(() => null);
-
-    if (!msgClue) return;
+    if (matches.length === 0 || newlyFound.length === 0) return;
 
     await Promise.all(
         newlyFound.map((field) =>
@@ -279,14 +272,7 @@ async function markMonthlyFieldsFound(
         field.found = true;
     });
 
-    const newEmbed = EmbedBuilder.from(msgClue.embeds[0]).setFields(
-        monthlyFields.map((field) => ({
-            name: field.found ? field.name : "???",
-            value: field.found ? field.name : "???",
-            inline: true,
-        })),
-    );
-    await msgClue.edit({ embeds: [newEmbed] });
+    await refreshEventFeed(client, guildId, season);
 }
 
 module.exports = {

@@ -1,9 +1,14 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const sharp = require("sharp");
 const TOWER_BOSSES = require("../../../data/event/tower/bosses");
 const HOLE_BOSSES = require("../../../data/event/hole/bosses");
 
 const IMAGES_ROOT = path.join(__dirname, "../../../data/img/event");
+
+// Carré de l'emblème dans les panneaux générés (cf. tools/boss-cards.js).
+const ICON_RECT = { left: 142, top: 132, width: 500, height: 500 };
+const THUMB_SIZE = 256;
 
 const EVENTS = {
     tower: {
@@ -100,4 +105,65 @@ function getBossImage(boss, { state = "normal", event = "tower", order } = {}) {
     return { file, name, state: resolvedState };
 }
 
-module.exports = { getBossImage };
+/**
+ * Résout la vignette carrée d'un boss (emblème seul) pour le feed.
+ *
+ * Priorité :
+ * 1. `data/img/event/<event>/thumb/<slug>[_dead].png` (généré par
+ *    `tools/boss-cards.js`) ;
+ * 2. `data/img/event/<event>/raw/<slug>.png` (illustration source) ;
+ * 3. recadrage de l'emblème depuis le panneau complet, puis mise en cache
+ *    dans `thumb/`.
+ *
+ * @param {object} boss instance TowerBoss / HoleBoss
+ * @param {object} [options]
+ * @param {"tower" | "hole"} [options.event]
+ * @param {number} [options.order]
+ * @returns {Promise<{ file: string | null, name: string | null, state: string }>}
+ */
+async function getBossThumbnail(boss, { event = "tower", order } = {}) {
+    const config = EVENTS[event];
+    const definition = resolveDefinition(boss, event, order);
+    if (!config || !definition) {
+        return { file: null, name: null, state: "normal" };
+    }
+
+    const state = Number(boss?.hp) <= 0 ? "dead" : "normal";
+    const slug = definition.slug ?? boss?.slug ?? "boss";
+    const suffix = state === "dead" ? "_dead" : "";
+    const thumbDir = path.join(IMAGES_ROOT, config.dir, "thumb");
+    const thumbName = `${slug}${suffix}.png`;
+    const thumbFile = path.join(thumbDir, thumbName);
+
+    if (fs.existsSync(thumbFile)) {
+        return { file: thumbFile, name: thumbName, state };
+    }
+
+    const rawFile = path.join(IMAGES_ROOT, config.dir, "raw", `${slug}.png`);
+    const card = getBossImage(boss, { state, event, order });
+    const hasRaw = fs.existsSync(rawFile);
+    const source = hasRaw ? rawFile : card.file;
+    if (!source) {
+        return { file: null, name: null, state };
+    }
+
+    try {
+        fs.mkdirSync(thumbDir, { recursive: true });
+        const pipeline = hasRaw
+            ? sharp(rawFile)
+            : sharp(source).extract(ICON_RECT);
+        await pipeline
+            .resize(THUMB_SIZE, THUMB_SIZE, { fit: "cover" })
+            .png()
+            .toFile(thumbFile);
+        return { file: thumbFile, name: thumbName, state };
+    } catch (error) {
+        logger.warn({
+            prefix: "BOSS",
+            message: `vignette impossible pour ${slug} (${event}) : ${error.message}`,
+        });
+        return { file: source, name: path.basename(source), state };
+    }
+}
+
+module.exports = { getBossImage, getBossThumbnail };

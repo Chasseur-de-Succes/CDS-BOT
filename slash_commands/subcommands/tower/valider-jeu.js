@@ -14,6 +14,7 @@ const { holeSeason } = require("../../../util/events/hole/season");
 const {
     getCacaThresholds,
     isCacaGame,
+    describeCacaReason,
 } = require("../../../util/events/hole/caca");
 const {
     resolveValidationRoute,
@@ -234,9 +235,11 @@ ${ASCII_NOT_100}`,
         });
     }
 
-    // Détection « caca » (saison 2+ uniquement)
+    // Détection « caca » (saison 2+ uniquement). Elle reste active en mode
+    // DEV_SKIP_STEAM pour pouvoir tester le routage automatique vers le Trou.
     let caca = null;
-    if (season >= 2 && !devSkipSteam) {
+    let cacaReason = null;
+    if (season >= 2) {
         const thresholds = getCacaThresholds(season);
         const [playtime, appDetails] = await Promise.all([
             client.getPlaytime(steamId, appid),
@@ -244,11 +247,19 @@ ${ASCII_NOT_100}`,
         ]);
         const nbAchievements =
             appDetails?.body?.[appid]?.data?.achievements?.total ?? 0;
+        const playtimeMinutes = playtime?.playtimeMinutes;
         caca = isCacaGame({
             nbAchievements,
-            playtimeMinutes: playtime?.playtimeMinutes,
+            playtimeMinutes,
             ...thresholds,
         });
+        if (caca === true) {
+            cacaReason = describeCacaReason({
+                nbAchievements,
+                playtimeMinutes,
+                ...thresholds,
+            });
+        }
     }
 
     const logValidation = (target) =>
@@ -309,7 +320,7 @@ ${ASCII_NOT_100}`,
         );
     };
 
-    const validateHole = async (replyInteraction) => {
+    const validateHole = async (replyInteraction, cacaReason = null) => {
         await HoleStatsRepository.completeGames(userDb, season, appid);
         await logValidation("hole");
         return holeSeason(
@@ -321,6 +332,7 @@ ${ASCII_NOT_100}`,
             gameName,
             appid,
             firstUnlock,
+            { cacaReason },
         );
     };
 
@@ -332,10 +344,8 @@ ${ASCII_NOT_100}`,
 
     // Jeu caca : routage direct vers le Trou, sinon refus.
     if (route.action === "direct_hole") {
-        await interaction.editReply({
-            content: "💩 Ce jeu tombe directement dans le Trou !",
-        });
-        return validateHole(interaction);
+        // Pas de message intermédiaire : l'embed du Trou explique le pourquoi.
+        return validateHole(interaction, cacaReason);
     }
     if (route.action === "refuse_caca") {
         return interaction.editReply({
@@ -411,15 +421,33 @@ ${ASCII_NOT_100}`,
         handled = true;
         collector.stop("handled");
 
-        // Accuse réception du clic et retire les boutons (sinon ils restent
-        // affichés alors que le collector est arrêté).
+        // Accuse réception du clic, retire les boutons et affiche un état de
+        // chargement en attendant la fin de la validation (Steam, combat, feed).
         await i.deferUpdate();
-        await i.editReply({ components: [] }).catch(() => {});
+        await i
+            .editReply({
+                content: "⏳ Validation en cours..",
+                components: [],
+            })
+            .catch(() => {});
 
         if (i.customId === "tower_validate") {
             await validateTower(i);
         } else if (i.customId === "hole_validate") {
             await validateHole(i);
+        }
+
+        // `editReply` ne remplace que les champs fournis : sans ce nettoyage,
+        // le texte « ⏳ Validation en cours.. » resterait affiché au-dessus du
+        // résultat. On ne le retire que s'il est encore là (une réponse texte
+        // comme « C'est fini pour toi aussi ! » doit rester).
+        try {
+            const reply = await i.fetchReply();
+            if (reply.content?.startsWith("⏳ Validation en cours")) {
+                await i.editReply({ content: "" });
+            }
+        } catch {
+            // Message supprimé ou interaction expirée : rien à nettoyer.
         }
     });
 

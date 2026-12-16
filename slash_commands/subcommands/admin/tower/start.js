@@ -1,9 +1,6 @@
 const { createLogs } = require("../../../../util/envoiMsg");
-const { EmbedBuilder } = require("discord.js");
-const { NEW_SALON } = require("../../../../util/constants");
 const {
     TowerRepository,
-    GuildConfigRepository,
     EventFeedRepository,
 } = require("../../../../repositories");
 const { createEventFeed } = require("../../../../util/events/common/eventFeed");
@@ -15,7 +12,6 @@ const {
 } = require("../../../../models/objection");
 const TOWER_BOSSES = require("../../../../data/event/tower/bosses");
 const HOLE_BOSSES = require("../../../../data/event/hole/bosses");
-const { MESSAGE } = require("../../../../data/event/tower/constants.json");
 
 function buildTowerBosses(towerId, season, definitions) {
     return definitions.map((boss, index) => ({
@@ -64,10 +60,14 @@ function buildHoleBosses(holeId, season, definitions) {
 async function start(interaction) {
     const guildId = interaction.guildId;
 
+    // La création du feed et l'envoi/épinglage peuvent dépasser les 3 s
+    // accordées à une réponse d'interaction.
+    await interaction.deferReply();
+
     // si une tour est déjà en cours, on skip
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
     if (currentTower) {
-        return await interaction.reply({
+        return await interaction.editReply({
             content: "Événement déjà commencé !",
         });
     }
@@ -97,12 +97,12 @@ async function start(interaction) {
     const towerBosses = TOWER_BOSSES[season];
     const holeBosses = HOLE_BOSSES[season];
     if (!Array.isArray(towerBosses) || towerBosses.length === 0) {
-        return await interaction.reply({
+        return await interaction.editReply({
             content: `Aucune définition de boss Tour pour la saison ${season}.. impossible de démarrer.`,
         });
     }
     if (!Array.isArray(holeBosses) || holeBosses.length === 0) {
-        return await interaction.reply({
+        return await interaction.editReply({
             content: `Aucune définition de boss Trou pour la saison ${season}.. impossible de démarrer.`,
         });
     }
@@ -153,32 +153,17 @@ async function start(interaction) {
         "#6B4F2A",
     );
 
-    // Message d'ouverture dans le salon de l'événement
-    const eventChannelId = await GuildConfigRepository.getChannel(
-        guildId,
-        NEW_SALON.EVENT_TOWER,
-    );
-    const eventChannel = interaction.client.channels.cache.get(eventChannelId);
-    const seasonMessages = MESSAGE[String(season)];
-    const introContent = seasonMessages?.INTRO_CONTENT;
-    const intro = seasonMessages?.INTRO;
-
-    if (eventChannel && introContent && introContent.length <= 2000) {
-        // Message d'ambiance en texte brut (titres Markdown, pas d'embed)
-        await eventChannel.send({ content: introContent });
-    } else if (eventChannel && intro) {
-        const embed = new EmbedBuilder()
-            .setTitle(`🗼 Saison ${season} commencée !`)
-            .setColor("#DC8514")
-            .setDescription(intro);
-        await eventChannel.send({ embeds: [embed] });
-    }
-
-    // Feed épinglé de la saison : on repart d'un journal vierge.
+    // Feed épinglé de la saison (il contient aussi l'intro) : journal vierge.
+    // Le feed de la saison précédente est supprimé pour n'en garder qu'un seul.
     await EventFeedRepository.clearSeason(guildId, season);
-    await createEventFeed(interaction.client, guildId, season);
+    await createEventFeed(
+        interaction.client,
+        guildId,
+        season,
+        latestTower?.feedMsgId ?? null,
+    );
 
-    return await interaction.reply({ content: "Événement commencé !" });
+    return await interaction.editReply({ content: "Événement commencé !" });
 }
 
 exports.start = start;

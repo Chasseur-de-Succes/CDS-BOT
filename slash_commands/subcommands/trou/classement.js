@@ -8,6 +8,8 @@ const {
 const { createError } = require("../../../util/envoiMsg");
 const { displayDepth } = require("../../../util/events/hole/holeUtils");
 
+const ordinal = (n) => (n === 1 ? "1er" : `${n}ème`);
+
 const classement = async (interaction, options) => {
     const client = interaction.client;
     const guildId = interaction.guildId;
@@ -39,7 +41,8 @@ const classement = async (interaction, options) => {
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const top10 = await HoleStatsRepository.findTop10UsersBySeason(season);
+    // Même classement que le feed : par nombre de jeux validés.
+    const top10 = await HoleStatsRepository.findTopByValidatedGames(season);
     if (top10.length === 0) {
         return interaction.editReply({
             content: `Aucun classement n'est disponible pour la saison ${season}..`,
@@ -47,39 +50,33 @@ const classement = async (interaction, options) => {
     }
 
     // Position du joueur courant
-    const rankingCurrentUser = await HoleStatsRepository.findRankingForSeason(
-        season,
-        authorDb,
-    );
-    const positionUserCourant = rankingCurrentUser?.rank;
-    const degatsUserCourant = rankingCurrentUser?.totalDamage;
+    const rankingCurrentUser =
+        await HoleStatsRepository.findRankingByValidatedGames(season, authorDb);
+    const positionUserCourant = rankingCurrentUser
+        ? Number(rankingCurrentUser.rank)
+        : undefined;
+    const jeuxUserCourant = rankingCurrentUser?.nbValidatedGames;
 
     let positions = "**";
     let joueurs = "";
-    let degats = "**";
-    let bonus = "**";
-    let jeux = "**";
+    let jeuxBonus = "**";
     let i = 1;
 
     for (const entry of top10) {
         const discordUser = await client.users.fetch(entry.user.discordId);
-        positions += `${i} - \n`;
+        positions += `${i} -\n`;
         joueurs += `${discordUser}\n`;
-        degats += `${entry.totalDamage}\n`;
-        bonus += `${entry.nbBonus ?? 0}\n`;
-        jeux += `${entry.nbValidatedGames ?? 0}\n`;
+        jeuxBonus += `${entry.nbValidatedGames ?? 0} / ${entry.nbBonus ?? 0}\n`;
         i++;
     }
     positions += "**";
-    degats += "**";
-    bonus += "**";
-    jeux += "**";
+    jeuxBonus += "**";
 
     let messageFooter;
     if (typeof positionUserCourant === "undefined") {
         messageFooter = "Tu n'as pas participé à cette saison.";
     } else {
-        messageFooter = `Toi tu es ${positionUserCourant}ème avec ${degatsUserCourant} dégâts.`;
+        messageFooter = `Toi tu es ${ordinal(positionUserCourant)} avec ${jeuxUserCourant ?? 0} jeux validés.`;
     }
     if (currentHole) {
         messageFooter += ` | ${displayDepth(currentHole)}`;
@@ -91,9 +88,7 @@ const classement = async (interaction, options) => {
         .addFields(
             { name: "🏁", value: positions, inline: true },
             { name: `${CDS}`, value: joueurs, inline: true },
-            { name: "💥", value: degats, inline: true },
-            { name: "🎁", value: bonus, inline: true },
-            { name: "🎮", value: jeux, inline: true },
+            { name: "🎮 | 🎁", value: jeuxBonus, inline: true },
         )
         .setFooter({ text: messageFooter });
 

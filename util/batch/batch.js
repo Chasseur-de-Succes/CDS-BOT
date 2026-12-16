@@ -4,7 +4,8 @@ const { GREEN, VERY_PALE_BLUE } = require("../../data/colors.json");
 const moment = require("moment-timezone");
 const { createLogs } = require("../envoiMsg");
 const { EmbedBuilder } = require("discord.js");
-const { daysDiff, getMonthName } = require("../util");
+const { daysDiff } = require("../util");
+const { refreshEventFeed } = require("../events/common/eventFeed");
 
 const {
     UserRepository,
@@ -464,27 +465,20 @@ module.exports = {
                 async () => {
                     try {
                         const monthIndex = moment().tz(tz).month(); // 0 = janvier
-                        const monthName = getMonthName(monthIndex);
                         const msgClue =
                             await TowerRepository.findCurrentClue(monthIndex);
-                        const clue =
-                            msgClue?.description ||
-                            "Aucun indice disponible pour ce mois.";
 
-                        const clueFields = msgClue
-                            ? await TowerRepository.findClueFields(msgClue.id)
-                            : [];
-                        const genres =
-                            clueFields?.filter((cf) => cf.type === "genre") ||
-                            [];
-                        const tags =
-                            clueFields?.filter((cf) => cf.type === "tag") || [];
-                        const nbFields = genres.length + tags.length;
+                        if (!msgClue) {
+                            logger.warn(
+                                "Aucun indice disponible pour ce mois.",
+                            );
+                            return;
+                        }
 
-                        // envoi embed dans le salon event_tower de chaque guild
+                        // L'indice est affiché dans le feed de chaque saison.
                         for (const guild of client.guilds.cache.values()) {
                             logger.info(
-                                `.. création monthly_clue pour ${guild.name}..`,
+                                `.. mise à jour de l'indice mensuel pour ${guild.name}..`,
                             );
                             const tower =
                                 await TowerRepository.findByGuildIdAndStarted(
@@ -492,7 +486,7 @@ module.exports = {
                                 );
                             if (!tower) {
                                 logger.info(
-                                    `.. l'événement Tower n'a pas encore commencé pour ${guild.name}, on skip l'envoi de l'indice mensuel.`,
+                                    `.. l'événement Tower n'a pas encore commencé pour ${guild.name}, on skip l'indice mensuel.`,
                                 );
                                 continue;
                             }
@@ -500,73 +494,36 @@ module.exports = {
                                 continue;
                             }
 
-                            const guildConfig =
-                                await GuildConfigRepository.findByGuildId(
-                                    guild.id,
-                                );
-                            const eventChannelId =
-                                guildConfig.channelEventTower;
-
-                            const embed = new EmbedBuilder()
-                                .setTitle(`🏷️ ${monthName}`)
-                                .setDescription(clue)
-                                .setColor(GREEN);
-
-                            // ajout fields en fonction du nb de tag/genre
-                            for (let i = 0; i < nbFields; i++) {
-                                embed.addFields({
-                                    name: "???",
-                                    value: "???",
-                                    inline: true,
-                                });
-                            }
-
-                            const channel = await client.channels
-                                .fetch(eventChannelId)
-                                .catch(() => null);
-                            if (channel && typeof channel.send === "function") {
-                                const msg = await channel.send({
-                                    embeds: [embed],
-                                });
-
-                                // si message existant, le unpin
-                                if (tower?.messageClue?.idMsg) {
-                                    const oldMsgId = tower.messageClue.idMsg;
-                                    const oldMsg = await channel.messages
-                                        .fetch(oldMsgId)
-                                        .catch(() => null);
-                                    if (oldMsg) {
-                                        await oldMsg.unpin().catch(() => null);
-                                    }
-                                }
-
-                                // pin le message
-                                await msg.pin().catch(() => null);
-
-                                // save id message pour edit fields plus tard
-                                if (msgClue) {
-                                    await TowerRepository.update(tower.id, {
-                                        msgClueId: msgClue.id,
-                                    });
-                                    await TowerRepository.updateMessageClue(
-                                        msgClue.id,
-                                        {
-                                            idMsg: msg.id,
-                                        },
+                            // Nettoie l'ancien message d'indice séparé (saisons
+                            // précédentes), désormais remplacé par le feed.
+                            if (tower.messageClue?.idMsg) {
+                                const guildConfig =
+                                    await GuildConfigRepository.findByGuildId(
+                                        guild.id,
                                     );
+                                const channel = await client.channels
+                                    .fetch(guildConfig?.channelEventTower)
+                                    .catch(() => null);
+                                const oldMsg = await channel?.messages
+                                    .fetch(tower.messageClue.idMsg)
+                                    .catch(() => null);
+                                if (oldMsg) {
+                                    await oldMsg.delete().catch(() => null);
                                 }
-                                logger.info(
-                                    `.. Embed mensuel envoyé pour le mois ${monthName}`,
-                                );
-                            } else {
-                                logger.warn(
-                                    "Salon introuvable pour l'envoi de l'indice mensuel.",
-                                );
                             }
+
+                            await TowerRepository.update(tower.id, {
+                                msgClueId: msgClue.id,
+                            });
+                            await refreshEventFeed(
+                                client,
+                                guild.id,
+                                tower.season,
+                            );
                         }
                     } catch (err) {
                         logger.error(
-                            "Erreur lors de l'envoi de l'embed mensuel :",
+                            "Erreur lors de la mise à jour de l'indice mensuel :",
                             err,
                         );
                     }

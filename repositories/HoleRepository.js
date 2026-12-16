@@ -76,6 +76,19 @@ class HoleRepository extends BaseRepository {
             .first();
     }
 
+    /**
+     * Dernier boss vaincu du Trou : utilisé par le feed pour afficher la carte
+     * « vaincue » après la fin de l'événement.
+     */
+    findLastDefeatedBoss(holeId, season) {
+        return HoleBoss.query()
+            .where("holeId", holeId)
+            .where("season", season)
+            .where("hp", "<=", 0)
+            .orderBy("order", "desc")
+            .first();
+    }
+
     revealBoss(id) {
         return HoleBoss.query().findById(id).patch({ isDiscovered: true });
     }

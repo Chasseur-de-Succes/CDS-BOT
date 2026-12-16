@@ -108,6 +108,20 @@ class TowerStatsRepository extends BaseRepository {
     }
 
     /**
+     * +1 bonus pour un jeu validé avec au moins un bonus.
+     * @param {object} userDb
+     * @param {number} season
+     */
+    addBonus(userDb, season) {
+        return TowerStats.query()
+            .where("userId", userDb.id)
+            .where("season", season)
+            .patch({
+                nbBonus: TowerStats.raw('COALESCE("nbBonus", 0) + 1'),
+            });
+    }
+
+    /**
      * Nombre de joueurs encore rattachés à un boss donné.
      *
      * `currentBoss` n'est jamais remis à NULL quand un boss meurt : le compteur
@@ -132,6 +146,40 @@ class TowerStatsRepository extends BaseRepository {
             .orderBy("totalDamage", "desc")
             .withGraphFetched("user")
             .limit(limit);
+    }
+
+    /**
+     * Top des joueurs par nombre de jeux validés.
+     * C'est le classement affiché par `/tower classement` et par le feed.
+     */
+    findTopByValidatedGames(season, limit = 10) {
+        return this.Model.query()
+            .where("season", season)
+            .orderByRaw('COALESCE("nbValidatedGames", 0) DESC')
+            .withGraphFetched("user")
+            .limit(limit);
+    }
+
+    /**
+     * Rang du joueur pour le classement par jeux validés (footer).
+     */
+    findRankingByValidatedGames(season, userDb) {
+        return this.Model.query()
+            .select("rank", "nbValidatedGames")
+            .from(
+                TowerStats.query()
+                    .select(
+                        "userId",
+                        "nbValidatedGames",
+                        TowerStats.raw(
+                            'RANK() OVER (ORDER BY COALESCE("nbValidatedGames", 0) DESC) as rank',
+                        ),
+                    )
+                    .where("season", season)
+                    .as("ranked_stats"),
+            )
+            .where("userId", userDb.id)
+            .first();
     }
 
     findRankingForSeason(season, userDb) {

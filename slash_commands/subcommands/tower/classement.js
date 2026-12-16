@@ -7,15 +7,20 @@ const {
 } = require("../../../repositories");
 const { createError } = require("../../../util/envoiMsg");
 
+const ordinal = (n) => (n === 1 ? "1er" : `${n}ème`);
+
 const classement = async (interaction, options) => {
     const client = interaction.client;
     const guildId = interaction.guildId;
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
     // soit saison donnée en option, sinon saison courante
-    const season = options.getInteger("saison") ?? currentTower.season;
-    // si pas de saison en cours
-    if (!season) {
-        // TODO
+    const season = options.getInteger("saison") ?? currentTower?.season;
+
+    if (season === undefined) {
+        return interaction.reply({
+            content: "Aucune saison en cours.",
+            flags: MessageFlags.Ephemeral,
+        });
     }
 
     const authorDb = await UserRepository.findByDiscordUser(interaction.user);
@@ -31,64 +36,62 @@ const classement = async (interaction, options) => {
     }
 
     logger.info(
-        `[TOWER] ${interaction.user.tag} consulte le classement de la saison ${season} (saison en cours: ${currentTower.season})`,
+        `[TOWER] ${interaction.user.tag} consulte le classement de la saison ${season} (saison en cours: ${currentTower?.season})`,
     );
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    // Récupérer le top10 des utilisateurs ayant participé à la saison donnée
-    const top10 = await TowerStatsRepository.findTop10UsersBySeason(season);
+    // Même classement que le feed : par nombre de jeux validés.
+    const top10 = await TowerStatsRepository.findTopByValidatedGames(season);
 
     if (top10.length === 0) {
         return interaction.editReply({
             content: `Aucun classement n'est disponible pour la saison ${season}..`,
-            flags: MessageFlags.Ephemeral,
         });
     }
 
     // Trouver la position de l'utilisateur courant
-    const rankingCurrentUser = await TowerStatsRepository.findRankingForSeason(
-        season,
-        authorDb,
-    );
-    const positionsUserCourant = rankingCurrentUser
-        ? rankingCurrentUser.rank
+    const rankingCurrentUser =
+        await TowerStatsRepository.findRankingByValidatedGames(
+            season,
+            authorDb,
+        );
+    const positionUserCourant = rankingCurrentUser
+        ? Number(rankingCurrentUser.rank)
         : undefined;
-    const degatsUserCourant = rankingCurrentUser
-        ? rankingCurrentUser.totalDamage
-        : undefined;
+    const jeuxUserCourant = rankingCurrentUser?.nbValidatedGames;
 
     // Générer les données pour l'embed
     let positions = "**";
     let joueurs = "";
-    let degats = "**";
+    let jeuxBonus = "**";
     let i = 1;
 
     for (const entry of top10) {
         const discordUser = await client.users.fetch(entry.user.discordId);
-        positions += `${i} - \n`;
+        positions += `${i} -\n`;
         joueurs += `${discordUser}\n`;
-        degats += `${entry.totalDamage}\n`;
+        jeuxBonus += `${entry.nbValidatedGames ?? 0} / ${entry.nbBonus ?? 0}\n`;
         i++;
     }
     positions += "**";
-    degats += "**";
+    jeuxBonus += "**";
 
     let messageFooter;
-    if (typeof positionsUserCourant === "undefined") {
+    if (typeof positionUserCourant === "undefined") {
         messageFooter = "Tu n'as pas participé à cette saison.";
     } else {
-        messageFooter = `Toi tu es ${positionsUserCourant}ème avec ${degatsUserCourant} étages.`;
+        messageFooter = `Toi tu es ${ordinal(positionUserCourant)} avec ${jeuxUserCourant ?? 0} jeux validés.`;
     }
 
     // Créer un embed contenant le classement
     const embed = new EmbedBuilder()
-        .setTitle(`Saison ${season}`)
+        .setTitle(`🗼 Saison ${season}`)
         .setDescription("Classement des joueurs pour cette saison.")
         .addFields(
             { name: "🏁", value: positions, inline: true },
             { name: `${CDS}`, value: joueurs, inline: true },
-            { name: "🏆", value: degats, inline: true },
+            { name: "🎮 | 🎁", value: jeuxBonus, inline: true },
         )
         .setFooter({
             text: messageFooter,
@@ -96,7 +99,6 @@ const classement = async (interaction, options) => {
 
     return interaction.editReply({
         embeds: [embed],
-        flags: MessageFlags.Ephemeral,
     });
 };
 

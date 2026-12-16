@@ -10,6 +10,7 @@ const BaseModel = require("./BaseModel");
  * @property {number | null} currentFloor
  * @property {number | null} currentBoss
  * @property {number | null} totalDamage
+ * @property {number | null} nbBonus
  * @property {string[] | null} completedGames
  */
 

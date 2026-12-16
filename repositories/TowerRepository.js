@@ -64,6 +64,15 @@ class TowerRepository extends BaseRepository {
         return this.Model.query().findById(id).patch({ feedMsgId });
     }
 
+    /**
+     * Relie la saison à l'indice du mois affiché dans le feed.
+     * @param {number} id id de la ligne Tower
+     * @param {number | null} msgClueId id de la ligne MessageClue
+     */
+    setMsgClueId(id, msgClueId) {
+        return this.Model.query().findById(id).patch({ msgClueId });
+    }
+
     /* Boss */
     findCurrentBoss(towerId, season) {
         return TowerBoss.query()
@@ -106,6 +115,19 @@ class TowerRepository extends BaseRepository {
         return TowerBoss.query()
             .where("season", season)
             .where("hp", ">", 0)
+            .first();
+    }
+
+    /**
+     * Dernier boss vaincu d'une tour : utilisé par le feed pour afficher la
+     * carte « vaincue » entre deux révélations.
+     */
+    findLastDefeatedBoss(towerId, season) {
+        return TowerBoss.query()
+            .where("towerId", towerId)
+            .where("season", season)
+            .where("hp", "<=", 0)
+            .orderBy("order", "desc")
             .first();
     }
 
@@ -157,6 +179,9 @@ class TowerRepository extends BaseRepository {
     /* Clue Field && Message Clue*/
     findCurrentClue(month) {
         return MessageClue.query().where("month", month).first();
+    }
+    findClueById(id) {
+        return MessageClue.query().findById(id);
     }
     findClueFields(id) {
         return ClueField.query().where("idMsgClue", id);

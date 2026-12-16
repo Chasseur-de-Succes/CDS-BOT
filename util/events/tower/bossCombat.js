@@ -302,6 +302,9 @@ async function applyShieldProgress({
     metadata,
     achievementMetadata,
     now = new Date(),
+    // DEV uniquement : force la condition du bouclier pour tester sa
+    // progression sans dépendre des métadonnées du jeu.
+    forceMatch = false,
 }) {
     if (!boss?.shieldActive || !shieldType) {
         return {
@@ -313,13 +316,15 @@ async function applyShieldProgress({
         };
     }
 
-    const { matches, nextShieldValue } = matchesShieldCondition({
-        shieldType,
-        shieldValue,
-        metadata,
-        achievementMetadata,
-        now,
-    });
+    const { matches, nextShieldValue } = forceMatch
+        ? { matches: true, nextShieldValue: undefined }
+        : matchesShieldCondition({
+              shieldType,
+              shieldValue,
+              metadata,
+              achievementMetadata,
+              now,
+          });
 
     if (!matches) {
         return {

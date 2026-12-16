@@ -1,12 +1,6 @@
 const { createLogs } = require("../../envoiMsg");
 const { daysDiff } = require("../../util");
-const { EmbedBuilder } = require("discord.js");
-const { NEW_SALON } = require("../../constants");
-const {
-    HoleRepository,
-    GuildConfigRepository,
-} = require("../../../repositories");
-const { MESSAGE } = require("../../../data/event/hole/constants.json");
+const { HoleRepository } = require("../../../repositories");
 const { refreshEventFeed } = require("../common/eventFeed");
 
 /**
@@ -55,9 +49,8 @@ function getCrossedProximityThresholds(oldDepth, newDepth, maxDepth, config) {
 }
 
 /**
- * Fin du Trou : clôture la ligne `Hole` en cours et, si annulée, affiche un
- * message de mauvais ending. Idempotent : si le Trou est déjà fermé, on
- * continue sans erreur.
+ * Fin du Trou : clôture la ligne `Hole` en cours et rafraîchit le feed.
+ * Idempotent : si le Trou est déjà fermé, on continue sans erreur.
  *
  * @param {Object} client
  * @param {number} seasonNumber
@@ -94,36 +87,9 @@ async function endHole(client, seasonNumber, guildId, cancelled = false) {
         });
     }
 
-    // Le feed doit refléter la clôture (« Trou pacifié ✅ »), y compris en cas
-    // d'annulation de la saison.
+    // Le feed doit refléter la clôture (« Trou pacifié ✅ » ou « Événement
+    // arrêté »), y compris en cas d'annulation de la saison.
     await refreshEventFeed(client, guildId, seasonNumber);
-
-    // Message de fin (uniquement si annulé)
-    if (cancelled) {
-        const eventChannelId = await GuildConfigRepository.getChannel(
-            guildId,
-            NEW_SALON.EVENT_TOWER,
-        );
-        const eventChannel = client.channels.cache.get(eventChannelId);
-        const messages = MESSAGE[String(seasonNumber)];
-        if (!eventChannel || !messages) return;
-
-        const aliveBoss = hole
-            ? await HoleRepository.findAliveBoss(hole.id, seasonNumber)
-            : null;
-
-        const embedEnd = new EmbedBuilder()
-            .setTitle("Fin de l'évènement")
-            .setColor("#ff0000")
-            .setDescription(
-                aliveBoss ? messages.BAD_ENDING : messages.START_BAD_ENDING,
-            )
-            .setFooter({
-                text: "Seuls ceux qui ne font rien n'échouent pas..",
-            });
-
-        eventChannel.send({ embeds: [embedEnd] });
-    }
 }
 
 module.exports = {

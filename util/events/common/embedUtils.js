@@ -24,6 +24,13 @@ function initEmbed(title, url, desc, color, footer, infoBonus) {
             text: footer,
         },
     });
+    if (infoBonus?.cacaReason) {
+        embed.addFields({
+            name: "💩 Pourquoi le Trou ?",
+            value: infoBonus.cacaReason,
+            inline: false,
+        });
+    }
     if (infoBonus.isHiddenApp) {
         embed.addFields({
             name: "🎯 Bonus caché !",

@@ -3,6 +3,9 @@ const { endHole } = require("../../../../util/events/hole/holeUtils");
 const { TowerRepository, HoleRepository } = require("../../../../repositories");
 
 async function stop(interaction) {
+    // La clôture rafraîchit le feed (requêtes + édition) : on prend de la marge.
+    await interaction.deferReply();
+
     // tour en cours (started = true)
     const currentTower = await TowerRepository.findCurrentSeason(
         interaction.guildId,
@@ -13,7 +16,7 @@ async function stop(interaction) {
 
     // si déjà stop, on skip
     if (!currentTower && !currentHole) {
-        return await interaction.reply({
+        return await interaction.editReply({
             content: "Évènement déjà arrêté !",
         });
     }
@@ -37,7 +40,7 @@ async function stop(interaction) {
         );
     }
 
-    return await interaction.reply({ content: "Évènement arrêté !" });
+    return await interaction.editReply({ content: "Évènement arrêté !" });
 }
 
 exports.stop = stop;

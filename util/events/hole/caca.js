@@ -51,7 +51,41 @@ function isCacaGame({
     return false;
 }
 
+/**
+ * Explique pourquoi un jeu a été jeté automatiquement dans le Trou.
+ * À n'appeler que si `isCacaGame` a renvoyé `true`.
+ *
+ * @param {Object} params
+ * @param {number} [params.nbAchievements=0]
+ * @param {number} params.playtimeMinutes
+ * @param {number} params.seuilHeures
+ * @param {number} params.seuilRatio
+ * @returns {string}
+ */
+function describeCacaReason({
+    nbAchievements = 0,
+    playtimeMinutes = 0,
+    seuilHeures,
+    seuilRatio,
+}) {
+    const heures = playtimeMinutes / 60;
+
+    if (heures <= seuilHeures) {
+        const minutes = Math.round(playtimeMinutes);
+        const duree =
+            minutes < 60
+                ? `${minutes} min`
+                : `${heures.toFixed(1).replace(".", ",")} h`;
+        return `Tu n'as joué que **${duree}** à ce jeu, sous le seuil de **${seuilHeures} h**. Le Trou récupère les jeux à peine lancés.`;
+    }
+
+    const ratio = Math.round(nbAchievements / heures);
+    const duree = `${heures.toFixed(1).replace(".", ",")} h`;
+    return `**${nbAchievements} succès en ${duree}**, soit **${ratio} succès/h** (seuil : **${seuilRatio}**). Le Trou récupère les jeux aux succès trop faciles.`;
+}
+
 module.exports = {
     getCacaThresholds,
     isCacaGame,
+    describeCacaReason,
 };

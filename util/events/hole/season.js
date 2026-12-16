@@ -4,16 +4,12 @@ const {
     MESSAGE,
     PRIVATE_JOKES,
 } = require("../../../data/event/hole/constants.json");
-const { AttachmentBuilder } = require("discord.js");
-const { NEW_SALON } = require("../../constants");
 const {
-    GuildConfigRepository,
     HoleRepository,
     HoleStatsRepository,
     TowerRepository,
 } = require("../../../repositories");
 const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
-const { getBossImage } = require("../common/bossImage");
 const { addFeedEntry } = require("../common/eventFeed");
 const { displayHealth } = require("../common/health");
 const {
@@ -29,34 +25,6 @@ const {
 
 function randomJoke() {
     return pickRandom(PRIVATE_JOKES);
-}
-
-/**
- * Construit l'embed d'un boss du Trou avec son panneau visuel (normal / vaincu).
- *
- * @returns {{ embed: object, file: import("discord.js").AttachmentBuilder | null }}
- */
-function bossEmbedWithImage(
-    boss,
-    order,
-    { title, url, desc, footer, color, infoBonus },
-) {
-    const image = getBossImage(boss, { event: "hole", order });
-    const embed = initEmbed(title, url, desc, color, footer, infoBonus ?? {});
-
-    if (!image.file) {
-        logger.warn({
-            prefix: "HOLE",
-            message: `${boss.name}: panneau introuvable, embed envoyé sans image`,
-        });
-        return { embed, file: null };
-    }
-
-    embed.setImage(`attachment://${image.name}`);
-    return {
-        embed,
-        file: new AttachmentBuilder(image.file),
-    };
 }
 
 function randomFooter(season) {
@@ -103,12 +71,8 @@ async function holeSeason(
     gameName,
     appid,
     firstUnlock,
+    options = {},
 ) {
-    const eventChannelId = await GuildConfigRepository.getChannel(
-        interaction.guild.id,
-        NEW_SALON.EVENT_TOWER,
-    );
-
     const hole = await HoleRepository.findByGuildIdAndStarted(guildId);
     if (!hole) {
         return interaction.editReply({
@@ -140,7 +104,12 @@ async function holeSeason(
         season,
         tower,
     });
-    const { infoBonus, monthlyFields, matches } = bonuses;
+    const { infoBonus, matches } = bonuses;
+
+    // Jeu jeté automatiquement (caca) : l'embed explique la raison.
+    if (options.cacaReason) {
+        infoBonus.cacaReason = options.cacaReason;
+    }
 
     if (bonuses.bonusLog) {
         await createLogs(
@@ -153,12 +122,7 @@ async function holeSeason(
         );
     }
 
-    await markMonthlyFieldsFound(
-        client,
-        eventChannelId,
-        monthlyFields,
-        matches,
-    );
+    await markMonthlyFieldsFound(client, guildId, season, matches);
 
     const holeStat = await HoleStatsRepository.findByUserAndSeason(
         userDb,
@@ -189,7 +153,7 @@ async function holeSeason(
             guildId,
             season,
             "hole",
-            `🕳️ **${author}** creuse jusqu'à **-${newDepth}**`,
+            `🕳️ **${author}** a jeté **${gameName}**`,
         );
     }
 
@@ -271,27 +235,25 @@ async function holeSeason(
 
         boss.isDiscovered = true;
         const descBoss = initDesc(messages.BOSS.created, gameName, author);
-        const { embed, file } = bossEmbedWithImage(boss, 0, {
-            title: `🏆 ${gameName} terminé !`,
-            url: `https://store.steampowered.com/app/${appid}/`,
-            desc: descBoss,
-            color: "#ff0000",
-            footer: randomFooter(season),
+        const embed = initEmbed(
+            `🕳️ ${boss.name} apparaît !`,
+            `https://store.steampowered.com/app/${appid}/`,
+            descBoss,
+            "#ff0000",
+            randomFooter(season),
             infoBonus,
-        });
+        );
 
-        await client.channels.cache.get(eventChannelId).send({
-            embeds: [embed],
-            files: file ? [file] : [],
-        });
+        // Le boss apparaît dans le feed épinglé ; le joueur qui le révèle
+        // reçoit le lore en éphémère.
         await addFeedEntry(
             client,
             guildId,
             season,
             "hole",
-            `👁️ **${boss.name}** apparaît au fond du Trou`,
+            `👁️ **${boss.name}** apparaît au fond du Trou avec **${gameName}**`,
         );
-        return interaction.editReply("Quelque chose bouge au fond du Trou..");
+        return interaction.editReply({ embeds: [embed] });
     }
 
     // Boss déjà vaincu (le Trou devrait être terminé)
@@ -340,7 +302,7 @@ async function holeSeason(
             guildId,
             season,
             "hole",
-            `🤝 **${author}** rejoint le combat contre **${boss.name}**`,
+            `🤝 **${author}** rejoint le combat contre **${boss.name}** avec **${gameName}**`,
         );
 
         return interaction.editReply({ embeds: [embed] });
@@ -365,7 +327,7 @@ async function holeSeason(
         guildId,
         season,
         "hole",
-        `⚔️ **${author}** inflige **${dmg}** dégâts à **${boss.name}**`,
+        `⚔️ **${author}** inflige **${dmg}** dégâts à **${boss.name}** avec **${gameName}**`,
     );
 
     // Mort du boss
@@ -384,24 +346,9 @@ async function holeSeason(
             guildId,
             season,
             "hole",
-            `💀 **${author}** terrasse **${boss.name}**`,
+            `💀 **${author}** terrasse **${boss.name}** avec **${gameName}**`,
         );
         await endHole(client, season, guildId);
-
-        const descEnd = initDesc(messages.END, gameName, author);
-        const { embed, file } = bossEmbedWithImage(boss, 0, {
-            title: `🏆 ${gameName} terminé !`,
-            url: `https://store.steampowered.com/app/${appid}/`,
-            desc: descEnd,
-            color: "#ff0000",
-            footer: `${displayDepth({ currentDepth: newDepth })} | Le Trou est pacifié..`,
-            infoBonus,
-        });
-
-        await client.channels.cache.get(eventChannelId).send({
-            embeds: [embed],
-            files: file ? [file] : [],
-        });
         return interaction.editReply("Le Trou est pacifié !");
     }
 

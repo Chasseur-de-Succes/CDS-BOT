@@ -99,6 +99,40 @@ class HoleStatsRepository extends BaseRepository {
             .limit(limit);
     }
 
+    /**
+     * Top des joueurs par nombre de jeux validés.
+     * C'est le classement affiché par `/trou classement` et par le feed.
+     */
+    findTopByValidatedGames(season, limit = 10) {
+        return this.Model.query()
+            .where("season", season)
+            .orderByRaw('COALESCE("nbValidatedGames", 0) DESC')
+            .withGraphFetched("user")
+            .limit(limit);
+    }
+
+    /**
+     * Rang du joueur pour le classement par jeux validés (footer).
+     */
+    findRankingByValidatedGames(season, userDb) {
+        return this.Model.query()
+            .select("rank", "nbValidatedGames")
+            .from(
+                HoleStats.query()
+                    .select(
+                        "userId",
+                        "nbValidatedGames",
+                        HoleStats.raw(
+                            'RANK() OVER (ORDER BY COALESCE("nbValidatedGames", 0) DESC) as rank',
+                        ),
+                    )
+                    .where("season", season)
+                    .as("ranked_stats"),
+            )
+            .where("userId", userDb.id)
+            .first();
+    }
+
     findRankingForSeason(season, userDb) {
         return this.Model.query()
             .select("rank", "totalDamage")

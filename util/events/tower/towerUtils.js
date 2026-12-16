@@ -1,13 +1,7 @@
 const { PRIVATE_JOKES } = require("../../../data/event/tower/constants.json");
 const { createLogs } = require("../../envoiMsg");
 const { daysDiff } = require("../../util");
-const { EmbedBuilder } = require("discord.js");
-const { NEW_SALON } = require("../../constants");
-const { MESSAGE } = require("../../../data/event/tower/constants.json");
-const {
-    TowerRepository,
-    GuildConfigRepository,
-} = require("../../../repositories");
+const { TowerRepository } = require("../../../repositories");
 const { displayHealth } = require("../common/health");
 const { refreshEventFeed } = require("../common/eventFeed");
 
@@ -51,7 +45,7 @@ async function healBoss(boss) {
 }
 
 /**
- * Fin de la saison : clôture la tour en cours et (si annulée) affiche un message de fin.
+ * Fin de la saison : clôture la tour en cours et rafraîchit le feed.
  * Les données par joueur sont déjà persistées dans `TowerStats` (une ligne par saison),
  * il n'y a donc plus de backup/reset à faire côté utilisateur.
  * @param {Object} client - Instance du bot
@@ -90,63 +84,9 @@ async function endSeason(client, seasonNumber, guildId, cancelled = false) {
         });
     }
 
-    // Le feed doit refléter la clôture (« Tour pacifiée ✅ »), y compris en cas
-    // d'annulation de la saison.
+    // Le feed doit refléter la clôture (« Tour pacifiée ✅ » ou « Événement
+    // arrêté »), y compris en cas d'annulation de la saison.
     await refreshEventFeed(client, guildId, seasonNumber);
-
-    // Envoi d'un message de fin (uniquement si annulée)
-    if (cancelled) {
-        const eventChannelId = await GuildConfigRepository.getChannel(
-            guildId,
-            NEW_SALON.EVENT_TOWER,
-        );
-        const eventChannel = client.channels.cache.get(eventChannelId);
-
-        // si boss pas mort
-        const embedEnd = new EmbedBuilder()
-            .setTitle("Fin de l'évènement")
-            .setColor("#ff0000")
-            .setFooter({
-                text: "Seuls ceux qui ne font rien n'échouent pas..",
-            });
-
-        let description = "";
-        switch (seasonNumber) {
-            case 0:
-                description = await endSeasonZero(tower?.id);
-                break;
-            case 1:
-                description = await endSeasonOne(tower?.id);
-                break;
-            default:
-                break;
-        }
-        embedEnd.setDescription(description);
-
-        if (eventChannel) {
-            eventChannel.send({ embeds: [embedEnd] });
-        }
-    }
-}
-
-/* Description de fin de saison annulée */
-async function endSeasonZero(towerId) {
-    const currentBoss = towerId
-        ? await TowerRepository.findAliveBoss(towerId, 0)
-        : await TowerRepository.findAliveBossBySeason(0);
-    if (!currentBoss) return MESSAGE["0"].START_BAD_ENDING;
-
-    return currentBoss.hidden
-        ? MESSAGE["0"].SECOND_BAD_ENDING
-        : MESSAGE["0"].FIRST_BAD_ENDING;
-}
-async function endSeasonOne(towerId) {
-    const currentBoss = towerId
-        ? await TowerRepository.findAliveBoss(towerId, 1)
-        : await TowerRepository.findAliveBossBySeason(1);
-    if (!currentBoss) return MESSAGE["1"].START_BAD_ENDING;
-
-    return MESSAGE["1"].BAD_ENDING.replace(/\${boss}/g, currentBoss.name);
 }
 
 module.exports = {

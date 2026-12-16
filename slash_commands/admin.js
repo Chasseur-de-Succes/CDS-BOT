@@ -151,6 +151,14 @@ module.exports = {
                                         name: "shieldBreakPercent",
                                         value: "shieldBreakPercent",
                                     },
+                                    {
+                                        name: "weaknessDiscovered",
+                                        value: "weaknessDiscovered",
+                                    },
+                                    {
+                                        name: "shieldDiscovered",
+                                        value: "shieldDiscovered",
+                                    },
                                 ),
                         )
                         .addStringOption((option) =>

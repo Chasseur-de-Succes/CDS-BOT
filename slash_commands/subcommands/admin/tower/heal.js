@@ -181,7 +181,7 @@ async function heal(interaction, options) {
         guildId,
         season,
         "tower",
-        `🛡️ **${author}** (admin) soigne **${currentBoss.name}**`,
+        `🛡️ **${author}** (admin) soigne **${currentBoss.name}** avec **${gameName}**`,
     );
 
     return interaction.editReply("Ton jeu a bien soigné le boss !");

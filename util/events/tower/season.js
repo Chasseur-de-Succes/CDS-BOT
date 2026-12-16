@@ -1,7 +1,6 @@
 const { createLogs } = require("../../envoiMsg");
 const {
     SEASONS,
-    ENEMIES,
     MESSAGE,
 } = require("../../../data/event/tower/constants.json");
 const {
@@ -10,10 +9,7 @@ const {
     endSeason,
     healBoss,
 } = require("./towerUtils");
-const { AttachmentBuilder } = require("discord.js");
-const { NEW_SALON } = require("../../constants");
 const {
-    GuildConfigRepository,
     TowerRepository,
     TowerStatsRepository,
 } = require("../../../repositories");
@@ -27,13 +23,13 @@ const SEASON = 1;
  * Écrit dans le feed l'ascension d'un joueur vers un étage.
  * N'échoue jamais : `addFeedEntry` gère ses propres erreurs.
  */
-function logFloorEntry(client, guildId, author, floor) {
+function logFloorEntry(client, guildId, author, floor, gameName) {
     return addFeedEntry(
         client,
         guildId,
         SEASON,
         "tower",
-        `⬆️ **${author}** atteint l'étage **${floor}**`,
+        `⬆️ **${author}** atteint l'étage **${floor}** avec **${gameName}**`,
     );
 }
 
@@ -47,12 +43,6 @@ async function seasonOne(
     appid,
     firstUnlock,
 ) {
-    // Récupération du channel de l'event
-    const eventChannelId = await GuildConfigRepository.getChannel(
-        interaction.guild.id,
-        NEW_SALON.EVENT_TOWER,
-    );
-
     // 1 requête PG : la tour en cours + les fields du mois + l'id du message épinglé
     const tower = await TowerRepository.findByGuildIdAndStarted(guildId);
 
@@ -64,14 +54,8 @@ async function seasonOne(
         tower,
     });
 
-    const {
-        infoBonus,
-        isHiddenApp,
-        isMonthlyGenre,
-        isMonthlyTag,
-        monthlyFields,
-        matches,
-    } = bonuses;
+    const { infoBonus, isHiddenApp, isMonthlyGenre, isMonthlyTag, matches } =
+        bonuses;
     let step = bonuses.step;
     const dmgBonus = bonuses.dmgBonus;
 
@@ -86,13 +70,13 @@ async function seasonOne(
         );
     }
 
-    // si tag/genre du mois, on maj le message "indice"
-    await markMonthlyFieldsFound(
-        client,
-        eventChannelId,
-        monthlyFields,
-        matches,
-    );
+    // si tag/genre du mois, on maj le feed (l'indice y est intégré)
+    await markMonthlyFieldsFound(client, guildId, SEASON, matches);
+
+    // Un bonus appliqué = une entrée dans les stats individuelles.
+    if (bonuses.step > 1) {
+        await TowerStatsRepository.addBonus(userDb, SEASON);
+    }
 
     // récup info tower de l'user
     let towerStat = await TowerStatsRepository.findByUserAndSeason(userDb, 1);
@@ -113,6 +97,7 @@ async function seasonOne(
             guildId,
             author,
             updatedTowerStat.currentFloor,
+            gameName,
         );
 
         // 1er message d'intro
@@ -159,6 +144,7 @@ async function seasonOne(
             guildId,
             author,
             updatedTowerStat.currentFloor,
+            gameName,
         );
         return interaction.editReply({
             embeds: [
@@ -212,39 +198,31 @@ async function seasonOne(
         await TowerRepository.revealBoss(currentBoss.id);
         await TowerStatsRepository.setCurrentBoss(userDb, 1, currentBoss.id);
 
-        const newBossInfo = ENEMIES["1"][currentBossIndex];
         const descBoss = initDesc(
             MESSAGE["1"].BOSS[currentBossIndex].created,
             gameName,
             author,
         );
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/tower/${newBossInfo.image.alive}`,
-        );
         const footerBoss = randomFooter(currentBossIndex);
+        const embed = initEmbed(
+            `⚔️ Palier n°${currentBossIndex + 1} - ${currentBoss.name}`,
+            `https://store.steampowered.com/app/${appid}/`,
+            descBoss,
+            "#ff0000",
+            footerBoss,
+            infoBonus,
+        );
 
-        // envoi direct
-        await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `🏆 ${gameName} terminé !`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descBoss,
-                    "#ff0000",
-                    footerBoss,
-                    infoBonus,
-                ).setImage(`attachment://${newBossInfo.image.alive}`),
-            ],
-            files: [imgBoss],
-        });
+        // Le boss apparaît dans le feed épinglé ; le joueur qui le révèle
+        // reçoit le lore en éphémère.
         await addFeedEntry(
             client,
             guildId,
             SEASON,
             "tower",
-            `👁️ **${currentBoss.name}** apparaît au palier **${currentBossIndex + 1}**`,
+            `👁️ **${currentBoss.name}** apparaît au palier **${currentBossIndex + 1}** avec **${gameName}**`,
         );
-        return interaction.editReply("Le boss arrive !");
+        return interaction.editReply({ embeds: [embed] });
     }
 
     // si boss du palier mort
@@ -277,6 +255,7 @@ async function seasonOne(
                 guildId,
                 author,
                 updatedTowerStat.currentFloor,
+                gameName,
             );
 
             return interaction.editReply({
@@ -352,7 +331,7 @@ async function seasonOne(
             guildId,
             SEASON,
             "tower",
-            `🤝 **${author}** rejoint le combat contre **${currentBoss.name}**`,
+            `🤝 **${author}** rejoint le combat contre **${currentBoss.name}** avec **${gameName}**`,
         );
 
         return interaction.editReply({ embeds: [embed] });
@@ -403,7 +382,7 @@ async function seasonOne(
             guildId,
             SEASON,
             "tower",
-            `🏥 **${author}** soigne **${currentBoss.name}** (+1 PV)`,
+            `🏥 **${author}** soigne **${currentBoss.name}** (+1 PV) avec **${gameName}**`,
         );
 
         return interaction.editReply({ embeds: [embedHeal] });
@@ -425,7 +404,7 @@ async function seasonOne(
         guildId,
         SEASON,
         "tower",
-        `⚔️ **${author}** inflige **${dmg}** dégâts à **${currentBoss.name}**`,
+        `⚔️ **${author}** inflige **${dmg}** dégâts à **${currentBoss.name}** avec **${gameName}**`,
     );
 
     // si mort du boss
@@ -448,29 +427,9 @@ async function seasonOne(
                 guildId,
                 SEASON,
                 "tower",
-                `💀 **${author}** terrasse **${currentBoss.name}**`,
+                `💀 **${author}** terrasse **${currentBoss.name}** avec **${gameName}**`,
             );
             await endSeason(client, 1, guildId);
-
-            const bossInfo = ENEMIES["1"][currentBossIndex];
-            const descEnd = initDesc(MESSAGE["1"].END, gameName, author);
-            const imgBoss = new AttachmentBuilder(
-                `data/img/event/tower/${bossInfo.image.dead}`,
-            );
-
-            await client.channels.cache.get(eventChannelId).send({
-                embeds: [
-                    initEmbed(
-                        `🏆 ${gameName} terminé !`,
-                        `https://store.steampowered.com/app/${appid}/`,
-                        descEnd,
-                        "#ff0000",
-                        "La tour est enfin pacifiée..",
-                        infoBonus,
-                    ).setImage(`attachment://${bossInfo.image.dead}`),
-                ],
-                files: [imgBoss],
-            });
             return interaction.editReply("C'est fini pour toi aussi !");
         }
 
@@ -479,36 +438,12 @@ async function seasonOne(
             message: `${author.user.tag} 100% ${gameName} (${appid}): tue le boss ${currentBoss.order}..`,
         });
 
-        const bossInfo = ENEMIES["1"][currentBossIndex];
-        const descBossDead = initDesc(
-            MESSAGE["1"].BOSS[currentBossIndex].killed,
-            gameName,
-            author,
-        );
-        const footerBossDead = randomFooter(currentBossIndex);
-        const imgBoss = new AttachmentBuilder(
-            `data/img/event/tower/${bossInfo.image.dead}`,
-        );
-
-        await client.channels.cache.get(eventChannelId).send({
-            embeds: [
-                initEmbed(
-                    `🏆 ${gameName} terminé !`,
-                    `https://store.steampowered.com/app/${appid}/`,
-                    descBossDead,
-                    "#ff0000",
-                    footerBossDead,
-                    infoBonus,
-                ).setImage(`attachment://${bossInfo.image.dead}`),
-            ],
-            files: [imgBoss],
-        });
         await addFeedEntry(
             client,
             guildId,
             SEASON,
             "tower",
-            `💀 **${author}** terrasse **${currentBoss.name}**`,
+            `💀 **${author}** terrasse **${currentBoss.name}** avec **${gameName}**`,
         );
         return interaction.editReply("Tu as vaincu le boss !");
     } else {
