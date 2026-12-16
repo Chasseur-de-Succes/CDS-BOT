@@ -4,6 +4,7 @@ const {
     validerJeu,
     classement,
     infoBoss,
+    mesJeux,
 } = require("./subcommands/tower");
 const { getGameAutocompleteOptions } = require("../util/autocompleteUtils");
 
@@ -31,6 +32,13 @@ module.exports = {
             sub
                 .setName("info-boss")
                 .setDescription("Informations liées au boss"),
+        )
+        .addSubcommand((sub) =>
+            sub
+                .setName("mes-jeux")
+                .setDescription(
+                    "Affiche tous tes jeux validés (visible par toi seul)",
+                ),
         )
         .addSubcommand((sub) =>
             sub
@@ -69,6 +77,8 @@ module.exports = {
             await classement(interaction, interaction.options);
         } else if (subcommand === "info-boss") {
             await infoBoss(interaction, interaction.options);
+        } else if (subcommand === "mes-jeux") {
+            await mesJeux(interaction, interaction.options);
         }
     },
 };
