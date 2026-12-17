@@ -114,18 +114,6 @@ class TowerStatsRepository extends BaseRepository {
             });
     }
 
-    async addCompletedGame(userDb, season, appid) {
-        return TowerStats.query()
-            .where("userId", userDb.id)
-            .where("season", season)
-            .patch({
-                completedGames: TowerStats.raw(
-                    'COALESCE("completedGames", ARRAY[]::varchar[]) || ARRAY[?]::varchar[]',
-                    [appid],
-                ),
-            });
-    }
-
     /**
      * +1 bonus pour un jeu validé avec au moins un bonus.
      * @param {object} userDb

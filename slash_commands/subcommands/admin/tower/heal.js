@@ -82,14 +82,14 @@ async function heal(interaction, options) {
         });
     }
 
-    // recup boss courant (via la tour)
-    const currentBoss = await TowerRepository.findAliveBoss(
+    // recup boss courant (révélé et vivant, via la tour)
+    const currentBoss = await TowerRepository.findCurrentBoss(
         currentTower.id,
         season,
     );
     if (!currentBoss) {
         return interaction.editReply({
-            content: "Aucun boss n'est actif actuellement. Heal impossible.",
+            content: "Aucun boss révélé et vivant actuellement. Heal impossible.",
         });
     }
 
@@ -160,17 +160,24 @@ async function heal(interaction, options) {
     }
 
     // on peut heal !!
-    await TowerStatsRepository.addCompletedGame(adminDb, season, appid);
+    await TowerStatsRepository.completeGames(adminDb, season, appid);
 
     // heal le boss
+    const hpBefore = currentBoss.hp;
     await healBoss(currentBoss);
+    const healed = currentBoss.hp - hpBefore;
+
+    const healText =
+        healed > 0
+            ? `Le boss récupère **${healed} PV**`
+            : "Le boss est déjà au maximum de PV";
 
     // logs
     await createLogs(
         client,
         guildId,
         `🗼 ADMIN TOWER [${season}] : Nouveau jeu validé`,
-        `${author} vient de valider **${gameName}** (${appid}) ! Le boss se heal !`,
+        `${author} vient de valider **${gameName}** (${appid}) ! ${healText}.`,
         "",
         "#DC8514",
     );
@@ -181,10 +188,16 @@ async function heal(interaction, options) {
         guildId,
         season,
         "tower",
-        `🛡️ **${author}** (admin) soigne **${currentBoss.name}** avec **${gameName}**`,
+        healed > 0
+            ? `🛡️ **${author}** (admin) soigne **${currentBoss.name}** (+${healed} PV) avec **${gameName}**`
+            : `🛡️ **${author}** (admin) tente de soigner **${currentBoss.name}** (déjà au max) avec **${gameName}**`,
     );
 
-    return interaction.editReply("Ton jeu a bien soigné le boss !");
+    return interaction.editReply(
+        healed > 0
+            ? `Ton jeu a bien soigné le boss (+${healed} PV) !`
+            : "Ton jeu a été validé, mais le boss était déjà au maximum.",
+    );
 }
 
 exports.heal = heal;
