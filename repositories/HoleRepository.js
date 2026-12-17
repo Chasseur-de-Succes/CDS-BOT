@@ -85,6 +85,7 @@ class HoleRepository extends BaseRepository {
             .where("holeId", holeId)
             .where("season", season)
             .where("hp", "<=", 0)
+            .whereNotNull("killedBy")
             .orderBy("order", "desc")
             .first();
     }

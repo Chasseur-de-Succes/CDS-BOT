@@ -137,11 +137,16 @@ async function setBoss(interaction, towerBoss, champ, valeur) {
 
     if (INT_FIELDS.includes(champ)) {
         parsed = Number(valeur);
-        if (!Number.isInteger(parsed) || parsed < 0) {
+        // `hp = 0` contournerait `killedBy`, la découverte et `endSeason` :
+        // on laisse la mise à mort au flux de validation.
+        const min = champ === "hp" ? 1 : 0;
+        if (!Number.isInteger(parsed) || parsed < min) {
             return interaction.reply({
                 embeds: [
                     createError(
-                        `\`${champ}\` doit être un entier positif ou nul.`,
+                        champ === "hp"
+                            ? "`hp` doit être un entier >= 1 : pour tuer le boss, utilise une validation de jeu."
+                            : `\`${champ}\` doit être un entier positif ou nul.`,
                     ),
                 ],
                 flags: MessageFlags.Ephemeral,
