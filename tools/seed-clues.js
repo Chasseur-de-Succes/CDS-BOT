@@ -125,7 +125,8 @@ async function linkCurrentMonth() {
     const towers = await Tower.query();
     const toLink = towers.filter(
         (tower) =>
-            (tower.started || openSeasons.has(`${tower.guildId}:${tower.season}`)) &&
+            (tower.started ||
+                openSeasons.has(`${tower.guildId}:${tower.season}`)) &&
             tower.msgClueId !== clue.id,
     );
     if (toLink.length === 0) {

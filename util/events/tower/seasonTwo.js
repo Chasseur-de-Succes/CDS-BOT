@@ -338,9 +338,7 @@ async function seasonTwo(
         });
         const files = [];
         if (thumb.file) {
-            files.push(
-                new AttachmentBuilder(thumb.file, { name: thumb.name }),
-            );
+            files.push(new AttachmentBuilder(thumb.file, { name: thumb.name }));
             embed.setImage(`attachment://${thumb.name}`);
         }
 
@@ -592,8 +590,7 @@ async function seasonTwo(
     );
     const oldHp = damageResult?.oldHp ?? currentBoss.hp;
     // Plancher à 0 : un boss mort ne doit jamais descendre en négatif.
-    const newHp =
-        damageResult?.newHp ?? Math.max(0, oldHp - totalDamage);
+    const newHp = damageResult?.newHp ?? Math.max(0, oldHp - totalDamage);
     currentBoss.hp = newHp;
 
     // Journal du feed : dégâts, coup critique, bouclier brisé, découvertes.
@@ -662,7 +659,12 @@ async function seasonTwo(
                 "tower",
                 `💀 **${author}** terrasse **${currentBoss.name}** avec **${gameName}**`,
             );
-            const descEnd = initDesc(messages.END, gameName, author, currentBoss.name);
+            const descEnd = initDesc(
+                messages.END,
+                gameName,
+                author,
+                currentBoss.name,
+            );
             const embedEnd = initEmbed(
                 `🏆 ${gameName} terminé !`,
                 `https://store.steampowered.com/app/${appid}/`,

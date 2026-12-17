@@ -500,7 +500,9 @@ module.exports = {
                             // partager son indice mensuel après la fin de la
                             // Tour, donc on met à jour la dernière Tower de la
                             // saison même si elle est fermée.
-                            const tower = await findCurrentSeasonTower(guild.id);
+                            const tower = await findCurrentSeasonTower(
+                                guild.id,
+                            );
                             if (!tower) {
                                 logger.info(
                                     `.. aucun événement Tower/Trou pour ${guild.name}, on skip l'indice mensuel.`,

@@ -730,9 +730,7 @@ async function refreshEventFeed(client, guildId, season) {
         const payload = { embeds };
         if (needsUpload) {
             for (const thumb of thumbnails) {
-                embeds[thumb.embedIndex].setImage(
-                    `attachment://${thumb.name}`,
-                );
+                embeds[thumb.embedIndex].setImage(`attachment://${thumb.name}`);
             }
             payload.files = thumbnails.map(
                 (thumb) =>

@@ -127,15 +127,17 @@ class TowerRepository extends BaseRepository {
      * carte « vaincue » entre deux révélations.
      */
     findLastDefeatedBoss(towerId, season) {
-        return TowerBoss.query()
-            .where("towerId", towerId)
-            .where("season", season)
-            .where("hp", "<=", 0)
-            // Un boss mort sans `killedBy` n'a pas été tué par une validation
-            // (ex. ancien `hp = 0` admin) : on ne l'affiche pas comme vaincu.
-            .whereNotNull("killedBy")
-            .orderBy("order", "desc")
-            .first();
+        return (
+            TowerBoss.query()
+                .where("towerId", towerId)
+                .where("season", season)
+                .where("hp", "<=", 0)
+                // Un boss mort sans `killedBy` n'a pas été tué par une validation
+                // (ex. ancien `hp = 0` admin) : on ne l'affiche pas comme vaincu.
+                .whereNotNull("killedBy")
+                .orderBy("order", "desc")
+                .first()
+        );
     }
 
     revealBoss(id) {

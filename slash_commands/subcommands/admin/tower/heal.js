@@ -89,7 +89,8 @@ async function heal(interaction, options) {
     );
     if (!currentBoss) {
         return interaction.editReply({
-            content: "Aucun boss révélé et vivant actuellement. Heal impossible.",
+            content:
+                "Aucun boss révélé et vivant actuellement. Heal impossible.",
         });
     }
 

@@ -400,11 +400,9 @@ ${ASCII_NOT_100}`,
             await logValidation("hole").catch(() => {});
             return result;
         } catch (err) {
-            await HoleStatsRepository.rollbackGame(
-                userDb,
-                season,
-                appid,
-            ).catch(() => {});
+            await HoleStatsRepository.rollbackGame(userDb, season, appid).catch(
+                () => {},
+            );
             logger.error({
                 prefix: "HOLE",
                 message: `validation annulée (${appid}) : ${err.message ?? err}`,
