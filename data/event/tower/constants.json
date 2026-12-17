@@ -487,7 +487,16 @@
                     "dead": "En complétant **${gameName}**, ${author} arrive au **palier n°5**, mais `SAM-blant de Gamer` est déjà vaincu."
                 }
             ],
-            "HEAL": ["Le boss récupère des forces.. (texte à écrire)"]
+            "HEAL": [
+                "En complétant **${gameName}**, ${author} offre un répit à **${boss}** : le boss récupère un PV.",
+                "Un oubli dans les règles du mois.. **${boss}** en profite pour reprendre son souffle (+1 PV).",
+                "**${gameName}** ne correspond à aucun bonus : **${boss}** se régénère d'un PV, goguenard.",
+                "${author} croyait avoir trouvé la faille.. **${boss}** récupère un PV et sourit.",
+                "Le tag ou le genre du mois a été oublié : **${boss}** regagne un PV sans effort.",
+                "**${boss}** encaisse **${gameName}** sans broncher, puis récupère un PV.",
+                "Une validation sans bonus : **${boss}** se soigne d'un PV en ricanant.",
+                "**${gameName}** tombe à plat.. **${boss}** en profite pour récupérer un PV."
+            ]
         }
     },
     "PRIVATE_JOKES": [

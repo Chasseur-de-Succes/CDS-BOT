@@ -8,11 +8,11 @@
             "SEUIL_HEURES": 1,
             "SEUIL_RATIO": 15,
             "PROXIMITY_MESSAGES": {
-                "0.25": "[Trou] Un léger grattement résonne au loin.. (texte à écrire)",
-                "0.5": "[Trou] Le bruit se rapproche.. (texte à écrire)",
-                "0.75": "[Trou] Quelque chose respire dans le noir.. (texte à écrire)",
-                "0.9": "[Trou] Le sol tremble. Quelque chose d'énorme est tout proche.. (texte à écrire)",
-                "0.95": "[Trou] Vous sentez son souffle derrière la paroi.. (texte à écrire)"
+                "0.25": "🕳️ Un léger grattement résonne au loin, quelque part sous vos pieds.",
+                "0.5": "🕳️ Le bruit se rapproche. Des cailloux roulent dans le noir.",
+                "0.75": "🕳️ Une respiration lourde monte des profondeurs. Quelque chose est là.",
+                "0.9": "🕳️ Le sol tremble. Une présence énorme se déplace tout près.",
+                "0.95": "🕳️ Vous sentez un souffle chaud derrière la paroi. Il ne reste presque rien à creuser."
             }
         }
     },

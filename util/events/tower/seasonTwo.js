@@ -470,7 +470,12 @@ async function seasonTwo(
     if (healTriggered) {
         await healBoss(currentBoss);
 
-        const descHeal = randomHealDesc();
+        const descHeal = initDesc(
+            randomHealDesc(),
+            gameName,
+            author,
+            currentBoss.name,
+        );
         await createLogs(
             client,
             guildId,
