@@ -27,7 +27,7 @@ const moment = require("moment-timezone");
 const knex = Knex(require("../knexfile"));
 Model.knex(knex);
 
-const { MessageClue, ClueField, Tower } = require("../models/objection");
+const { MessageClue, ClueField, Tower, Hole } = require("../models/objection");
 const { MONTHLY_CLUES } = require("../data/event/tower/monthlyClues");
 
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -116,19 +116,32 @@ async function linkCurrentMonth() {
         return;
     }
 
-    const towers = await Tower.query().where("started", true);
-    const toLink = towers.filter((tower) => tower.msgClueId !== clue.id);
+    // Une Tour terminée continue de porter l'indice du Trou tant que ce
+    // dernier est ouvert : on relie donc aussi ces saisons.
+    const startedHoles = await Hole.query().where("started", true);
+    const openSeasons = new Set(
+        startedHoles.map((hole) => `${hole.guildId}:${hole.season}`),
+    );
+    const towers = await Tower.query();
+    const toLink = towers.filter(
+        (tower) =>
+            (tower.started || openSeasons.has(`${tower.guildId}:${tower.season}`)) &&
+            tower.msgClueId !== clue.id,
+    );
     if (toLink.length === 0) {
         log(`Feed déjà relié à l'indice du mois ${monthIndex}.`);
         return;
     }
 
     log(
-        `Liaison de ${toLink.length} saison(s) démarrée(s) à l'indice ${monthIndex} (MessageClue ${clue.id}).`,
+        `Liaison de ${toLink.length} saison(s) (Tour en cours ou Trou ouvert) à l'indice ${monthIndex} (MessageClue ${clue.id}).`,
     );
     if (!DRY_RUN) {
         await Tower.query()
-            .where("started", true)
+            .whereIn(
+                "id",
+                toLink.map((tower) => tower.id),
+            )
             .patch({ msgClueId: clue.id });
     }
 }

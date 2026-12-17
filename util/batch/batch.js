@@ -12,8 +12,22 @@ const {
     JobRepository,
     GuildConfigRepository,
     TowerRepository,
+    HoleRepository,
     GroupRepository,
 } = require("../../repositories");
+
+/**
+ * Tour de la saison courante, qu'elle soit en cours ou terminée.
+ * Le Trou réutilise son indice mensuel même après la fin de la Tour.
+ */
+async function findCurrentSeasonTower(guildId) {
+    const tower = await TowerRepository.findByGuildIdAndStarted(guildId);
+    const hole = await HoleRepository.findCurrentSeason(guildId);
+    const season = tower?.season ?? hole?.season;
+    if (typeof season === "undefined") return null;
+
+    return TowerRepository.findAnyByGuildIdAndSeason(guildId, season);
+}
 
 module.exports = {
     /**
@@ -429,18 +443,20 @@ module.exports = {
                     const monthIndex = moment().tz(tz).month(); // 0 = janvier
                     let needsRelaunch = false;
                     for (const guild of client.guilds.cache.values()) {
-                        const tower =
-                            await TowerRepository.findByGuildIdAndStarted(
-                                guild.id,
-                            );
+                        const tower = await findCurrentSeasonTower(guild.id);
 
-                        if (!tower || tower.length === 0) {
+                        if (!tower) {
                             continue;
                         }
                         if (tower.season === 0) {
                             continue;
                         }
-                        if (tower.messageClue?.month === monthIndex) {
+                        const clue = tower.msgClueId
+                            ? await TowerRepository.findClueById(
+                                  tower.msgClueId,
+                              )
+                            : null;
+                        if (clue?.month === monthIndex) {
                             continue;
                         }
 
@@ -480,13 +496,14 @@ module.exports = {
                             logger.info(
                                 `.. mise à jour de l'indice mensuel pour ${guild.name}..`,
                             );
-                            const tower =
-                                await TowerRepository.findByGuildIdAndStarted(
-                                    guild.id,
-                                );
+                            // Tour en cours ou terminée : le Trou continue de
+                            // partager son indice mensuel après la fin de la
+                            // Tour, donc on met à jour la dernière Tower de la
+                            // saison même si elle est fermée.
+                            const tower = await findCurrentSeasonTower(guild.id);
                             if (!tower) {
                                 logger.info(
-                                    `.. l'événement Tower n'a pas encore commencé pour ${guild.name}, on skip l'indice mensuel.`,
+                                    `.. aucun événement Tower/Trou pour ${guild.name}, on skip l'indice mensuel.`,
                                 );
                                 continue;
                             }
@@ -494,9 +511,15 @@ module.exports = {
                                 continue;
                             }
 
+                            const oldClue = tower.msgClueId
+                                ? await TowerRepository.findClueById(
+                                      tower.msgClueId,
+                                  )
+                                : null;
+
                             // Nettoie l'ancien message d'indice séparé (saisons
                             // précédentes), désormais remplacé par le feed.
-                            if (tower.messageClue?.idMsg) {
+                            if (oldClue?.idMsg) {
                                 const guildConfig =
                                     await GuildConfigRepository.findByGuildId(
                                         guild.id,
@@ -505,7 +528,7 @@ module.exports = {
                                     .fetch(guildConfig?.channelEventTower)
                                     .catch(() => null);
                                 const oldMsg = await channel?.messages
-                                    .fetch(tower.messageClue.idMsg)
+                                    .fetch(oldClue.idMsg)
                                     .catch(() => null);
                                 if (oldMsg) {
                                     await oldMsg.delete().catch(() => null);

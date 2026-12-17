@@ -245,13 +245,19 @@ function buildHoleFeedEmbed({ hole, boss, bossAlive, actions = [], season }) {
  * pour que le feed l'affiche dès le prochain rafraîchissement.
  */
 async function buildClueEmbed(tower) {
+    // `moment().month()` est en base 0 : décembre = 11, comme `MessageClue.month`.
+    const monthIndex = moment().tz("Europe/Paris").month();
     let clue = tower?.msgClueId
         ? await TowerRepository.findClueById(tower.msgClueId)
         : null;
 
+    // La Tour peut être terminée depuis un autre mois : l'indice relié est
+    // alors périmé et doit être remplacé par celui du mois courant.
+    if (clue && clue.month !== monthIndex) {
+        clue = null;
+    }
+
     if (!clue) {
-        // `moment().month()` est en base 0 : décembre = 11, comme `MessageClue.month`.
-        const monthIndex = moment().tz("Europe/Paris").month();
         clue = await TowerRepository.findCurrentClue(monthIndex);
         if (!clue) return null;
         if (tower?.id) {
