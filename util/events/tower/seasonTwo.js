@@ -1,3 +1,4 @@
+const { AttachmentBuilder } = require("discord.js");
 const { createLogs } = require("../../envoiMsg");
 const {
     SEASONS,
@@ -15,6 +16,7 @@ const {
 } = require("../../../repositories");
 const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
 const { addFeedEntry } = require("../common/eventFeed");
+const { getBossThumbnail } = require("../common/bossImage");
 const {
     computeGameBonuses,
     markMonthlyFieldsFound,
@@ -327,7 +329,19 @@ async function seasonTwo(
         );
 
         // Le boss apparaît dans le feed épinglé ; le joueur qui le révèle
-        // reçoit le lore en éphémère.
+        // reçoit le lore et l'image en éphémère, comme pour le Trou.
+        const thumb = await getBossThumbnail(currentBoss, {
+            event: "tower",
+            order: currentBossIndex,
+        });
+        const files = [];
+        if (thumb.file) {
+            files.push(
+                new AttachmentBuilder(thumb.file, { name: thumb.name }),
+            );
+            embed.setImage(`attachment://${thumb.name}`);
+        }
+
         await addFeedEntry(
             client,
             guildId,
@@ -335,7 +349,7 @@ async function seasonTwo(
             "tower",
             `👁️ **${currentBoss.name}** apparaît au palier **${currentBossIndex + 1}** avec **${gameName}**`,
         );
-        return interaction.editReply({ embeds: [embed] });
+        return interaction.editReply({ embeds: [embed], files });
     }
 
     // si boss du palier mort
