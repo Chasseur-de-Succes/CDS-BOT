@@ -12,6 +12,9 @@ module.exports = {
             hp: 500,
             slug: "camper_hunter",
             order: 0,
+            // Joueur derrière le boss : s'il valide un jeu une fois le boss
+            // révélé, il le soigne au lieu de l'attaquer.
+            discordId: "353140568358125568",
         },
     ],
 };

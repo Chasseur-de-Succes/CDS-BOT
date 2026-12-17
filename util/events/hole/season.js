@@ -10,6 +10,7 @@ const {
     HoleStatsRepository,
     TowerRepository,
 } = require("../../../repositories");
+const HOLE_BOSSES = require("../../../data/event/hole/bosses");
 const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
 const { addFeedEntry } = require("../common/eventFeed");
 const { getBossThumbnail } = require("../common/bossImage");
@@ -169,6 +170,64 @@ async function holeSeason(
         config,
     );
 
+    // Boss du Trou : récupéré ici pour que le soin de Camper-Hunter s'applique
+    // même si c'est son tout premier jeu jeté (le Trou est collectif).
+    const boss = await HoleRepository.findBoss(hole.id, season, 0);
+
+    // Camper-Hunter est le boss : dès qu'il jette un jeu une fois le boss
+    // révélé, il le soigne au lieu de l'attaquer.
+    if (boss?.isDiscovered && boss.hp > 0) {
+        const bossDef = (HOLE_BOSSES[String(season)] ?? []).find(
+            (entry) => (entry.order ?? 0) === (boss.order ?? 0),
+        );
+        if (bossDef?.discordId && userDb.discordId === bossDef.discordId) {
+            const oldHp = boss.hp;
+            const newHp = Math.min(boss.maxHp, oldHp + 1);
+            if (newHp !== oldHp) {
+                await HoleRepository.patchBoss(boss.id, { hp: newHp });
+            }
+            boss.hp = newHp;
+
+            logger.info({
+                prefix: "HOLE",
+                message: `${author.user.tag} 100% ${gameName} (${appid}): soigne ${boss.name} (${oldHp} -> ${newHp}) ..`,
+            });
+
+            const descHeal = initDesc(messages.HEAL, gameName, author);
+            await createLogs(
+                client,
+                guildId,
+                `🕳️ - Malus : soin du boss`,
+                descHeal,
+                "",
+                "#00b7ff",
+            );
+
+            await addFeedEntry(
+                client,
+                guildId,
+                season,
+                "hole",
+                `🏥 **${author}** soigne **${boss.name}** (+${newHp - oldHp} PV) avec **${gameName}**`,
+            );
+
+            const embedHeal = initEmbed(
+                `🏥 ${boss.name} se soigne !`,
+                `https://store.steampowered.com/app/${appid}/`,
+                descHeal,
+                "#00b7ff",
+                randomFooter(season),
+                infoBonus,
+            );
+            embedHeal.addFields({
+                name: `${boss.hp}/${boss.maxHp}`,
+                value: `${displayHealth(boss)}`,
+            });
+
+            return interaction.editReply({ embeds: [embedHeal] });
+        }
+    }
+
     // Premier jeu jeté
     if (holeStat.nbValidatedGames === 1) {
         logger.info({
@@ -214,7 +273,6 @@ async function holeSeason(
     }
 
     // Fond atteint : logique de boss
-    const boss = await HoleRepository.findBoss(hole.id, season, 0);
     if (!boss) {
         logger.warn({
             prefix: "HOLE",

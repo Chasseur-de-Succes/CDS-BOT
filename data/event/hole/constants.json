@@ -23,6 +23,7 @@
             "FIRST": "En jetant **${gameName}**, ${author} commence à creuser !",
             "DESCENTE": "En jetant **${gameName}**, ${author} descend plus profondément..",
             "HIT": "En jetant **${gameName}**, ${author} inflige des dégâts à `Camper-Hunter` !",
+            "HEAL": "En jetant **${gameName}**, ${author} soigne `Camper-Hunter`... Évidemment, c'est lui le boss !",
             "JOIN_BOSS": "En jetant **${gameName}**, ${author} rejoint le combat contre `Camper-Hunter` !",
             "DEAD_BOSS": "En jetant **${gameName}**, ${author} arrive au fond, mais `Camper-Hunter` est déjà vaincu.",
             "BOSS": {
