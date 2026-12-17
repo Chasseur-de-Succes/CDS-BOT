@@ -1,4 +1,5 @@
 const { createLogs } = require("../../envoiMsg");
+const { AttachmentBuilder } = require("discord.js");
 const {
     SEASONS,
     MESSAGE,
@@ -11,6 +12,7 @@ const {
 } = require("../../../repositories");
 const { initDesc, initEmbed, pickRandom } = require("../common/embedUtils");
 const { addFeedEntry } = require("../common/eventFeed");
+const { getBossThumbnail } = require("../common/bossImage");
 const { displayHealth } = require("../common/health");
 const {
     computeGameBonuses,
@@ -57,7 +59,7 @@ async function addProximityFeedEntries(
 }
 
 /**
- * Événement du Trou (saison 2) : profondeur collective, Camper Hunter.
+ * Événement du Trou (saison 2) : profondeur collective, Camper-Hunter.
  *
  * La profondeur est incrémentée ici (et non dans `valider-jeu`) pour pouvoir
  * détecter les franchissements de seuils de proximité sur le même appel.
@@ -244,8 +246,18 @@ async function holeSeason(
             infoBonus,
         );
 
-        // Le boss apparaît dans le feed épinglé ; le joueur qui le révèle
-        // reçoit le lore en éphémère.
+        // Lore en éphémère pour le joueur qui atteint le fond : le feed épinglé
+        // porte déjà la même scène pour tout le monde, aucun message en plus.
+        const thumb = await getBossThumbnail(boss, {
+            event: "hole",
+            order: boss.order ?? 0,
+        });
+        const files = [];
+        if (thumb.file) {
+            files.push(new AttachmentBuilder(thumb.file, { name: thumb.name }));
+            embed.setImage(`attachment://${thumb.name}`);
+        }
+
         await addFeedEntry(
             client,
             guildId,
@@ -253,7 +265,7 @@ async function holeSeason(
             "hole",
             `👁️ **${boss.name}** apparaît au fond du Trou avec **${gameName}**`,
         );
-        return interaction.editReply({ embeds: [embed] });
+        return interaction.editReply({ embeds: [embed], files });
     }
 
     // Boss déjà vaincu (le Trou devrait être terminé)
@@ -348,6 +360,9 @@ async function holeSeason(
             "hole",
             `💀 **${author}** terrasse **${boss.name}** avec **${gameName}**`,
         );
+
+        // L'épilogue (`BOSS.killed`) est affiché dans l'embed du feed, juste
+        // au-dessus des dernières actions : aucun message n'est envoyé en plus.
         await endHole(client, season, guildId);
         return interaction.editReply("Le Trou est pacifié !");
     }

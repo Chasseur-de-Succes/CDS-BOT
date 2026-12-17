@@ -97,7 +97,15 @@ function getTowerLore(boss, season) {
  */
 function getHoleLore(season) {
     const entry = HOLE_CONSTANTS.MESSAGE[String(season)]?.BOSS;
-    return entry?.created ?? "";
+    return stripPlaceholderLines(entry?.created);
+}
+
+/**
+ * Épilogue du boss du Trou (partie narrative de `killed`).
+ */
+function getHoleKilledLore(season) {
+    const entry = HOLE_CONSTANTS.MESSAGE[String(season)]?.BOSS;
+    return stripPlaceholderLines(entry?.killed);
 }
 
 /**
@@ -203,7 +211,11 @@ function buildHoleFeedEmbed({ hole, boss, bossAlive, actions = [], season }) {
             : "⛔ **Événement arrêté.**";
         const bossLine =
             boss && boss.hp <= 0 ? `\n\n**${boss.name}** - vaincu ✅` : "";
-        embed.setDescription(`${depthLine}\n\n${status}${bossLine}`);
+        // Boss vaincu : l'épilogue reste affiché au-dessus des actions.
+        const lore = boss && boss.hp <= 0 ? getHoleKilledLore(season) : "";
+        embed.setDescription(
+            `${depthLine}\n\n${status}${bossLine}${lore ? `\n\n${lore}` : ""}`,
+        );
         embed.addFields(buildActionsField(actions));
         return embed;
     }
@@ -214,7 +226,7 @@ function buildHoleFeedEmbed({ hole, boss, bossAlive, actions = [], season }) {
         return embed;
     }
 
-    const lore = getHoleLore(season);
+    const lore = bossAlive ? getHoleLore(season) : getHoleKilledLore(season);
     const status = bossAlive
         ? `**${boss.name}** - \`${boss.hp}/${boss.maxHp}\` PV\n${displayHealth(boss)}`
         : `**${boss.name}** - vaincu ✅`;
