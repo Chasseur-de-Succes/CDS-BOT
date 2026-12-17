@@ -212,15 +212,14 @@ function buildTowerFeedEmbed({
  * Embed « Trou » du feed.
  */
 function buildHoleFeedEmbed({ hole, boss, bossAlive, actions = [], season }) {
-    const config = HOLE_CONSTANTS.SEASONS[String(season)] ?? {};
-    const maxDepth = config.ETAGE_PAR_PALIER ?? 0;
     const currentDepth = hole?.currentDepth ?? 0;
 
     const embed = new EmbedBuilder()
         .setTitle(`🕳️ Trou - Saison ${season}`)
         .setColor("#6B4F2A");
 
-    const depthLine = `**Profondeur** -${currentDepth}/${maxDepth}`;
+    // La profondeur maximale reste secrète : on affiche `???` à la place.
+    const depthLine = `**Profondeur** -${currentDepth}/???`;
 
     if (hole && hole.started === false) {
         const status = hole.finished
