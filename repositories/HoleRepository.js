@@ -10,6 +10,8 @@ class HoleRepository extends BaseRepository {
         return this.Model.query()
             .where("guildId", guildId)
             .where("started", true)
+            .orderBy("season", "desc")
+            .orderBy("id", "desc")
             .withGraphFetched("bosses")
             .first();
     }
@@ -19,6 +21,8 @@ class HoleRepository extends BaseRepository {
             .select("id", "season", "start", "currentDepth")
             .where("guildId", guildId)
             .where("started", true)
+            .orderBy("season", "desc")
+            .orderBy("id", "desc")
             .first();
     }
 

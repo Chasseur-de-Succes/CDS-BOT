@@ -350,6 +350,7 @@ ${ASCII_NOT_100}`,
                           gameName,
                           appid,
                           firstUnlock,
+                          season,
                       );
             await logValidation("tower").catch(() => {});
             return result;

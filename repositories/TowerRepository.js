@@ -15,6 +15,8 @@ class TowerRepository extends BaseRepository {
         return this.Model.query()
             .where("guildId", guildId)
             .where("started", true)
+            .orderBy("season", "desc")
+            .orderBy("id", "desc")
             .withGraphFetched("messageClue")
             .first();
     }
@@ -24,6 +26,8 @@ class TowerRepository extends BaseRepository {
             .select("id", "season", "start")
             .where("guildId", guildId)
             .where("started", true)
+            .orderBy("season", "desc")
+            .orderBy("id", "desc")
             .first();
     }
 

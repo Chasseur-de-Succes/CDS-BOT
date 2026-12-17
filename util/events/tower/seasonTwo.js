@@ -28,10 +28,6 @@ const {
     applyShieldProgress,
 } = require("./bossCombat");
 
-const SEASON = 2;
-const CONFIG = SEASONS[String(SEASON)];
-const MSG = MESSAGE[String(SEASON)];
-
 // Faiblesses/boucliers qui nécessitent des métadonnées de succès.
 const WEAKNESS_NEEDS_ACHIEVEMENTS = new Set([
     "RARE_ACHIEVEMENT",
@@ -50,23 +46,23 @@ function needsAchievementMetadata(boss) {
     );
 }
 
-function randomFooter(bossIndex) {
-    return pickRandom(MSG.BOSS[bossIndex].footer);
+function randomFooter(messages, bossIndex) {
+    return pickRandom(messages.BOSS[bossIndex].footer);
 }
 
-function randomHealDesc() {
-    return pickRandom(MSG.HEAL);
+function randomHealDesc(messages) {
+    return pickRandom(messages.HEAL);
 }
 
 /**
  * Écrit dans le feed l'ascension d'un joueur vers un étage.
  * N'échoue jamais : `addFeedEntry` gère ses propres erreurs.
  */
-function logFloorEntry(client, guildId, author, floor, gameName) {
+function logFloorEntry(client, guildId, author, floor, gameName, season) {
     return addFeedEntry(
         client,
         guildId,
-        SEASON,
+        season,
         "tower",
         `⬆️ **${author}** atteint l'étage **${floor}** avec **${gameName}**`,
     );
@@ -129,7 +125,11 @@ async function seasonTwo(
     gameName,
     appid,
     firstUnlock,
+    season = 2,
 ) {
+    const config = SEASONS[String(season)];
+    const messages = MESSAGE[String(season)];
+
     // Tour en cours + champs du mois + id du message épinglé
     const tower = await TowerRepository.findByGuildIdAndStarted(guildId);
     if (!tower) {
@@ -147,7 +147,7 @@ async function seasonTwo(
         client,
         appid,
         firstUnlock,
-        season: SEASON,
+        season: season,
         tower,
         withDetails: true,
     });
@@ -175,17 +175,17 @@ async function seasonTwo(
     }
 
     // si tag/genre du mois, on maj le feed (l'indice y est intégré)
-    await markMonthlyFieldsFound(client, guildId, SEASON, matches);
+    await markMonthlyFieldsFound(client, guildId, season, matches);
 
     // Un bonus appliqué = une entrée dans les stats individuelles.
     if (bonuses.step > 1) {
-        await TowerStatsRepository.addBonus(userDb, SEASON);
+        await TowerStatsRepository.addBonus(userDb, season);
     }
 
     // récup info tower de l'user
     let towerStat = await TowerStatsRepository.findByUserAndSeason(
         userDb,
-        SEASON,
+        season,
     );
 
     // 1er étage franchi (1 jeu complété)
@@ -193,7 +193,7 @@ async function seasonTwo(
         const updatedTowerStat =
             await TowerStatsRepository.incrementCurrentFloor(
                 userDb,
-                SEASON,
+                season,
                 step,
             );
 
@@ -208,9 +208,10 @@ async function seasonTwo(
             author,
             updatedTowerStat.currentFloor,
             gameName,
+            season,
         );
 
-        const descFirst = initDesc(MSG.FIRST, gameName, author);
+        const descFirst = initDesc(messages.FIRST, gameName, author);
         return interaction.editReply({
             embeds: [
                 initEmbed(
@@ -229,7 +230,7 @@ async function seasonTwo(
     let isPalierAtteint = false;
     for (let i = 0; i <= step; i++) {
         isPalierAtteint |=
-            (towerStat.currentFloor + i) % CONFIG.ETAGE_PAR_PALIER === 0;
+            (towerStat.currentFloor + i) % config.ETAGE_PAR_PALIER === 0;
         if (isPalierAtteint) {
             step = i;
             break;
@@ -245,17 +246,18 @@ async function seasonTwo(
         const updatedTowerStat =
             await TowerStatsRepository.incrementCurrentFloor(
                 userDb,
-                SEASON,
+                season,
                 step,
             );
 
-        const descEtage = initDesc(MSG.ETAGE, gameName, author);
+        const descEtage = initDesc(messages.ETAGE, gameName, author);
         await logFloorEntry(
             client,
             guildId,
             author,
             updatedTowerStat.currentFloor,
             gameName,
+            season,
         );
         return interaction.editReply({
             embeds: [
@@ -272,20 +274,20 @@ async function seasonTwo(
     }
 
     // dans le cas où on arrive à un palier, on incrémente d'abord l'étage courant
-    if ((towerStat.currentFloor + step) % CONFIG.ETAGE_PAR_PALIER === 0) {
+    if ((towerStat.currentFloor + step) % config.ETAGE_PAR_PALIER === 0) {
         towerStat = await TowerStatsRepository.incrementCurrentFloor(
             userDb,
-            SEASON,
+            season,
             step,
         );
     }
 
     const currentBossIndex =
-        towerStat.currentFloor / CONFIG.ETAGE_PAR_PALIER - 1;
+        towerStat.currentFloor / config.ETAGE_PAR_PALIER - 1;
     // Récupère le boss pré-créé du palier (via la tour courante)
     const currentBoss = await TowerRepository.findBoss(
         tower.id,
-        SEASON,
+        season,
         currentBossIndex,
     );
     if (!currentBoss) {
@@ -308,17 +310,17 @@ async function seasonTwo(
         await TowerRepository.revealBoss(currentBoss.id);
         await TowerStatsRepository.setCurrentBoss(
             userDb,
-            SEASON,
+            season,
             currentBoss.id,
         );
 
         currentBoss.isDiscovered = true;
         const descBoss = initDesc(
-            MSG.BOSS[currentBossIndex].created,
+            messages.BOSS[currentBossIndex].created,
             gameName,
             author,
         );
-        const footerBoss = randomFooter(currentBossIndex);
+        const footerBoss = randomFooter(messages, currentBossIndex);
         const embed = initEmbed(
             `⚔️ Palier n°${currentBossIndex + 1} - ${currentBoss.name}`,
             `https://store.steampowered.com/app/${appid}/`,
@@ -345,7 +347,7 @@ async function seasonTwo(
         await addFeedEntry(
             client,
             guildId,
-            SEASON,
+            season,
             "tower",
             `👁️ **${currentBoss.name}** apparaît au palier **${currentBossIndex + 1}** avec **${gameName}**`,
         );
@@ -363,7 +365,7 @@ async function seasonTwo(
             let updatedTowerStat =
                 await TowerStatsRepository.incrementCurrentFloor(
                     userDb,
-                    SEASON,
+                    season,
                     Math.max(step, 1),
                 );
             // si step 0 et si jeu caché ou tag du mois, on monte d'un étage supplémentaire
@@ -371,7 +373,7 @@ async function seasonTwo(
                 updatedTowerStat =
                     await TowerStatsRepository.incrementCurrentFloor(
                         userDb,
-                        SEASON,
+                        season,
                         1,
                     );
             }
@@ -382,6 +384,7 @@ async function seasonTwo(
                 author,
                 updatedTowerStat.currentFloor,
                 gameName,
+                season,
             );
 
             return interaction.editReply({
@@ -404,18 +407,18 @@ async function seasonTwo(
         });
         await TowerStatsRepository.setCurrentBoss(
             userDb,
-            SEASON,
+            season,
             currentBoss.id,
         );
 
         const descPalierBoss = initDesc(
-            MSG.BOSS[currentBossIndex].dead,
+            messages.BOSS[currentBossIndex].dead,
             gameName,
             author,
             currentBoss.name,
             currentBossIndex + 1,
         );
-        const footerPalierBoss = randomFooter(currentBossIndex);
+        const footerPalierBoss = randomFooter(messages, currentBossIndex);
         return interaction.editReply({
             embeds: [
                 initEmbed(
@@ -438,18 +441,18 @@ async function seasonTwo(
         });
         await TowerStatsRepository.setCurrentBoss(
             userDb,
-            SEASON,
+            season,
             currentBoss.id,
         );
 
         const descRejointBoss = initDesc(
-            MSG.JOIN_BOSS,
+            messages.JOIN_BOSS,
             gameName,
             author,
             currentBoss.name,
             currentBossIndex + 1,
         );
-        const footerRejointBoss = randomFooter(currentBossIndex);
+        const footerRejointBoss = randomFooter(messages, currentBossIndex);
         const embed = initEmbed(
             `🏆 ${gameName} terminé !`,
             `https://store.steampowered.com/app/${appid}/`,
@@ -463,7 +466,7 @@ async function seasonTwo(
         await addFeedEntry(
             client,
             guildId,
-            SEASON,
+            season,
             "tower",
             `🤝 **${author}** rejoint le combat contre **${currentBoss.name}** avec **${gameName}**`,
         );
@@ -477,7 +480,7 @@ async function seasonTwo(
     const healChanceEnv = parseFloat(process.env.HEAL_CHANCE);
     const HEAL_CHANCE = Number.isFinite(healChanceEnv)
         ? healChanceEnv
-        : CONFIG.HEAL_CHANCE;
+        : config.HEAL_CHANCE;
     const willAttemptHeal = !isHiddenApp && !isMonthlyGenre && !isMonthlyTag;
     const healTriggered = willAttemptHeal && Math.random() < HEAL_CHANCE;
 
@@ -485,7 +488,7 @@ async function seasonTwo(
         await healBoss(currentBoss);
 
         const descHeal = initDesc(
-            randomHealDesc(),
+            randomHealDesc(messages),
             gameName,
             author,
             currentBoss.name,
@@ -516,7 +519,7 @@ async function seasonTwo(
         await addFeedEntry(
             client,
             guildId,
-            SEASON,
+            season,
             "tower",
             `🏥 **${author}** soigne **${currentBoss.name}** (+1 PV) avec **${gameName}**`,
         );
@@ -556,7 +559,7 @@ async function seasonTwo(
     });
 
     // Dégâts infligés
-    const baseDamage = Number(process.env.DAMAGE) || CONFIG.DAMAGE;
+    const baseDamage = Number(process.env.DAMAGE) || config.DAMAGE;
     const dmg = computeDamage({
         base: baseDamage,
         bonus: dmgBonus,
@@ -580,7 +583,7 @@ async function seasonTwo(
 
     // Le joueur gagne l'intégralité des dégâts appliqués au boss (bris inclus),
     // sinon le classement sous-compte systématiquement les bris de bouclier.
-    await TowerStatsRepository.addDamage(userDb, SEASON, totalDamage);
+    await TowerStatsRepository.addDamage(userDb, season, totalDamage);
 
     // Dégâts appliqués atomiquement (verrou de ligne).
     const damageResult = await TowerRepository.damageBoss(
@@ -599,7 +602,7 @@ async function seasonTwo(
     await addFeedEntry(
         client,
         guildId,
-        SEASON,
+        season,
         "tower",
         `⚔️ **${author}** inflige **${totalDamage}** dégâts à **${currentBoss.name}** avec **${gameName}**${hitSuffix}`,
     );
@@ -607,7 +610,7 @@ async function seasonTwo(
         await addFeedEntry(
             client,
             guildId,
-            SEASON,
+            season,
             "tower",
             `🛡️ **${author}** brise le bouclier de **${currentBoss.name}** avec **${gameName}**`,
         );
@@ -616,7 +619,7 @@ async function seasonTwo(
         await addFeedEntry(
             client,
             guildId,
-            SEASON,
+            season,
             "tower",
             `⚡ **${author}** révèle la faiblesse de **${currentBoss.name}** avec **${gameName}**`,
         );
@@ -625,7 +628,7 @@ async function seasonTwo(
         await addFeedEntry(
             client,
             guildId,
-            SEASON,
+            season,
             "tower",
             `🛡️ **${author}** identifie le bouclier de **${currentBoss.name}** avec **${gameName}**`,
         );
@@ -644,7 +647,7 @@ async function seasonTwo(
         });
 
         // si dernier boss, fin de la saison
-        if (currentBossIndex + 1 >= CONFIG.NB_PALIERS) {
+        if (currentBossIndex + 1 >= config.NB_PALIERS) {
             logger.info({
                 prefix: "TOWER",
                 message: `${author.user.tag} 100% ${gameName} (${appid}): tue dernier boss, fin event ..`,
@@ -655,20 +658,20 @@ async function seasonTwo(
             await addFeedEntry(
                 client,
                 guildId,
-                SEASON,
+                season,
                 "tower",
                 `💀 **${author}** terrasse **${currentBoss.name}** avec **${gameName}**`,
             );
-            const descEnd = initDesc(MSG.END, gameName, author, currentBoss.name);
+            const descEnd = initDesc(messages.END, gameName, author, currentBoss.name);
             const embedEnd = initEmbed(
                 `🏆 ${gameName} terminé !`,
                 `https://store.steampowered.com/app/${appid}/`,
                 descEnd,
                 "#ff0000",
-                randomFooter(currentBossIndex),
+                randomFooter(messages, currentBossIndex),
                 infoBonus,
             );
-            await endSeason(client, SEASON, guildId);
+            await endSeason(client, season, guildId);
             return interaction.editReply({ embeds: [embedEnd] });
         }
 
@@ -680,12 +683,12 @@ async function seasonTwo(
         await addFeedEntry(
             client,
             guildId,
-            SEASON,
+            season,
             "tower",
             `💀 **${author}** terrasse **${currentBoss.name}** avec **${gameName}**`,
         );
         const descKilled = initDesc(
-            MSG.BOSS[currentBossIndex].killed,
+            messages.BOSS[currentBossIndex].killed,
             gameName,
             author,
             currentBoss.name,
@@ -698,7 +701,7 @@ async function seasonTwo(
                     `https://store.steampowered.com/app/${appid}/`,
                     descKilled,
                     "#ff0000",
-                    randomFooter(currentBossIndex),
+                    randomFooter(messages, currentBossIndex),
                     infoBonus,
                 ),
             ],
@@ -728,13 +731,13 @@ async function seasonTwo(
         msgRatio = crossed.msg;
     }
 
-    const descHit = initDesc(MSG.HIT, gameName, author, currentBoss.name);
+    const descHit = initDesc(messages.HIT, gameName, author, currentBoss.name);
     const embed = initEmbed(
         `🏆 ${gameName} terminé !`,
         `https://store.steampowered.com/app/${appid}/`,
         descHit,
         "#ff0000",
-        randomFooter(currentBossIndex),
+        randomFooter(messages, currentBossIndex),
         infoBonus,
     );
     addCombatFields(embed, {
@@ -762,7 +765,7 @@ async function seasonTwo(
         await addFeedEntry(
             client,
             guildId,
-            SEASON,
+            season,
             "tower",
             `💔 **${currentBoss.name}** tombe sous les **${Math.round((newHp / currentBoss.maxHp) * 100)}%** de PV`,
         );

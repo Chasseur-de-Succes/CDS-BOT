@@ -1,6 +1,7 @@
 const { createLogs } = require("../../../../util/envoiMsg");
 const {
     TowerRepository,
+    HoleRepository,
     EventFeedRepository,
 } = require("../../../../repositories");
 const { createEventFeed } = require("../../../../util/events/common/eventFeed");
@@ -77,6 +78,16 @@ async function start(interaction) {
     if (currentTower) {
         return await interaction.editReply({
             content: "Événement déjà commencé !",
+        });
+    }
+
+    // La Tour et le Trou sont lancés ensemble : un Trou encore ouvert (Tour
+    // terminée plus tôt) doit être fermé avant d'ouvrir une nouvelle saison,
+    // sinon deux Trou `started` cohabitent et les validations divergent.
+    const currentHole = await HoleRepository.findCurrentSeason(guildId);
+    if (currentHole) {
+        return await interaction.editReply({
+            content: `Le Trou de la saison ${currentHole.season} est encore ouvert. Termine-le (ou utilise \`/admin tower stop\`) avant de démarrer une nouvelle saison.`,
         });
     }
 
