@@ -249,7 +249,7 @@
             "DAMAGE": 2,
             "NB_YEARS_SMALL_BONUS": 5,
             "NB_YEARS_BONUS": 10,
-            "HEAL_CHANCE": 0.1,
+            "HEAL_CHANCE": 0,
             "HIDDEN_GAME_APPID": {
                 "489830": "Cyborg",
                 "260230": "Cyborg",
