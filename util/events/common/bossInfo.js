@@ -12,8 +12,10 @@
 
 // Quelques tags Steam utilisés par les boss de la saison 2.
 const KNOWN_TAGS = {
+    1637: "Chiens",
     1685: "Co-op",
     3841: "Local Co-Op",
+    17894: "Chats",
 };
 
 const DAYS_FR = {

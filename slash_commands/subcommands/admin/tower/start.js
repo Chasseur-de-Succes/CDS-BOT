@@ -13,6 +13,16 @@ const {
 const TOWER_BOSSES = require("../../../../data/event/tower/bosses");
 const HOLE_BOSSES = require("../../../../data/event/hole/bosses");
 
+/**
+ * Les valeurs de mécanique peuvent être des scalaires ou des objets
+ * (ex. `{ words, tagIds }` pour `DESCRIPTION_WORD_COUNT`). On les stocke en
+ * texte : JSON pour les objets, `String()` sinon.
+ */
+function serializeMechanicValue(value) {
+    if (value == null) return null;
+    return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
 function buildTowerBosses(towerId, season, definitions) {
     return definitions.map((boss, index) => ({
         towerId,
@@ -25,12 +35,10 @@ function buildTowerBosses(towerId, season, definitions) {
         isDiscovered: false,
         slug: boss.slug ?? null,
         weaknessType: boss.weakness?.type ?? null,
-        weaknessValue:
-            boss.weakness?.value != null ? String(boss.weakness.value) : null,
+        weaknessValue: serializeMechanicValue(boss.weakness?.value),
         criticalBonus: boss.criticalBonus ?? 2,
         shieldType: boss.shield?.type ?? null,
-        shieldValue:
-            boss.shield?.value != null ? String(boss.shield.value) : null,
+        shieldValue: serializeMechanicValue(boss.shield?.value),
         shieldThreshold: boss.shield?.threshold ?? 0,
         shieldCurrent: 0,
         shieldActive: !!boss.shield?.type,

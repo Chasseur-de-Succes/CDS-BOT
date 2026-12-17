@@ -66,7 +66,27 @@ module.exports = {
             weakness: { type: "TAG", value: 3841 },
             shield: {
                 type: "DESCRIPTION_WORD_COUNT",
-                value: "cat,cats,kitten,kitty,feline,dog,dogs,puppy,canine,chat,chien,chiot,felin,félin,canin",
+                // Mots dans le titre/la description courte + tags Steam Cats/Dogs.
+                value: {
+                    words: [
+                        "cat",
+                        "cats",
+                        "kitten",
+                        "kitty",
+                        "feline",
+                        "dog",
+                        "dogs",
+                        "puppy",
+                        "canine",
+                        "chat",
+                        "chien",
+                        "chiot",
+                        "felin",
+                        "félin",
+                        "canin",
+                    ],
+                    tagIds: [17894, 1637],
+                },
                 threshold: 6,
                 breakPercent: 0.1,
             },
