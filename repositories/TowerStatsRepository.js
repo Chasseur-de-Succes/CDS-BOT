@@ -48,6 +48,25 @@ class TowerStatsRepository extends BaseRepository {
             });
     }
 
+    /**
+     * Annule une validation consommée par erreur (ex. Tour fermée pendant le
+     * collector) : retire l'appid et décrémente le compteur, sans passer sous 0.
+     */
+    async rollbackGame(userDb, season, appid) {
+        await this.Model.query()
+            .where("userId", userDb.id)
+            .where("season", season)
+            .patch({
+                nbValidatedGames: TowerStats.raw(
+                    'GREATEST(COALESCE("nbValidatedGames", 0) - 1, 0)',
+                ),
+                completedGames: TowerStats.raw(
+                    'array_remove(COALESCE("completedGames", ARRAY[]::varchar[]), ?)',
+                    [String(appid)],
+                ),
+            });
+    }
+
     async incrementCurrentFloor(userDb, season, step = 1) {
         const stat = await TowerStats.query()
             .where("userId", userDb.id)

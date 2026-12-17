@@ -316,13 +316,76 @@ ${ASCII_NOT_100}`,
             });
         }
 
-        await TowerStatsRepository.completeGames(userDb, season, appid);
-        ensureGameInDb();
-        await logValidation("tower");
+        // Dernière vérification avant de consommer le jeu : la Tour a pu être
+        // fermée pendant les 60 s du collector.
+        const stillOpen = await TowerRepository.findCurrentSeason(guildId);
+        if (!stillOpen) {
+            return replyInteraction.editReply({
+                content:
+                    "La Tour vient de se terminer : ton jeu n'a pas été consommé.",
+            });
+        }
 
-        // Saison 1 : Tour à 4 paliers
-        if (season === 1) {
-            return seasonOne(
+        await TowerStatsRepository.completeGames(userDb, season, appid);
+        try {
+            ensureGameInDb();
+            const result =
+                season === 1
+                    ? await seasonOne(
+                          client,
+                          guildId,
+                          replyInteraction,
+                          userDb,
+                          author,
+                          gameName,
+                          appid,
+                          firstUnlock,
+                      )
+                    : await seasonTwo(
+                          client,
+                          guildId,
+                          replyInteraction,
+                          userDb,
+                          author,
+                          gameName,
+                          appid,
+                          firstUnlock,
+                      );
+            await logValidation("tower").catch(() => {});
+            return result;
+        } catch (err) {
+            await TowerStatsRepository.rollbackGame(
+                userDb,
+                season,
+                appid,
+            ).catch(() => {});
+            logger.error({
+                prefix: "TOWER",
+                message: `validation annulée (${appid}) : ${err.message ?? err}`,
+            });
+            return replyInteraction.editReply({
+                content:
+                    err.code === "TOWER_CLOSED"
+                        ? "La Tour vient de se terminer : ton jeu n'a pas été consommé."
+                        : "Une erreur est survenue : ton jeu n'a pas été consommé. Réessaie.",
+            });
+        }
+    };
+
+    const validateHole = async (replyInteraction, cacaReason = null) => {
+        // Même garde que pour la Tour : le Trou a pu se fermer entre-temps.
+        const stillOpen = await HoleRepository.findByGuildIdAndStarted(guildId);
+        if (!stillOpen) {
+            return replyInteraction.editReply({
+                content:
+                    "Le Trou vient de se terminer : ton jeu n'a pas été consommé.",
+            });
+        }
+
+        await HoleStatsRepository.completeGames(userDb, season, appid);
+        try {
+            ensureGameInDb();
+            const result = await holeSeason(
                 client,
                 guildId,
                 replyInteraction,
@@ -331,37 +394,27 @@ ${ASCII_NOT_100}`,
                 gameName,
                 appid,
                 firstUnlock,
+                { cacaReason },
             );
+            await logValidation("hole").catch(() => {});
+            return result;
+        } catch (err) {
+            await HoleStatsRepository.rollbackGame(
+                userDb,
+                season,
+                appid,
+            ).catch(() => {});
+            logger.error({
+                prefix: "HOLE",
+                message: `validation annulée (${appid}) : ${err.message ?? err}`,
+            });
+            return replyInteraction.editReply({
+                content:
+                    err.code === "HOLE_CLOSED"
+                        ? "Le Trou vient de se terminer : ton jeu n'a pas été consommé."
+                        : "Une erreur est survenue : ton jeu n'a pas été consommé. Réessaie.",
+            });
         }
-
-        // Saison 2+ : Tour à 5 boss avec faiblesses/boucliers
-        return seasonTwo(
-            client,
-            guildId,
-            replyInteraction,
-            userDb,
-            author,
-            gameName,
-            appid,
-            firstUnlock,
-        );
-    };
-
-    const validateHole = async (replyInteraction, cacaReason = null) => {
-        await HoleStatsRepository.completeGames(userDb, season, appid);
-        ensureGameInDb();
-        await logValidation("hole");
-        return holeSeason(
-            client,
-            guildId,
-            replyInteraction,
-            userDb,
-            author,
-            gameName,
-            appid,
-            firstUnlock,
-            { cacaReason },
-        );
     };
 
     const route = resolveValidationRoute({

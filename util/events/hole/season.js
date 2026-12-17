@@ -78,9 +78,11 @@ async function holeSeason(
 ) {
     const hole = await HoleRepository.findByGuildIdAndStarted(guildId);
     if (!hole) {
-        return interaction.editReply({
-            content: "Le Trou n'est pas ouvert pour le moment..",
-        });
+        // Trou fermé pendant le choix du joueur : on lève une erreur dédiée
+        // pour que `valider-jeu` annule la validation déjà consommée.
+        const error = new Error("Le Trou n'est pas ouvert pour le moment..");
+        error.code = "HOLE_CLOSED";
+        throw error;
     }
 
     const season = hole.season;

@@ -130,6 +130,14 @@ async function seasonTwo(
 ) {
     // Tour en cours + champs du mois + id du message épinglé
     const tower = await TowerRepository.findByGuildIdAndStarted(guildId);
+    if (!tower) {
+        // La Tour a été fermée pendant que le joueur choisissait son bouton.
+        // On lève une erreur dédiée pour que `valider-jeu` annule la
+        // validation déjà consommée.
+        const error = new Error("La Tour vient de se terminer.");
+        error.code = "TOWER_CLOSED";
+        throw error;
+    }
 
     // Bonus communs (jeu caché, genre/tag du mois, backlog) + métadonnées
     // Steam détaillées (nécessaires aux faiblesses/boucliers).

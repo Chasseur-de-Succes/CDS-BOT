@@ -63,6 +63,25 @@ class HoleStatsRepository extends BaseRepository {
             });
     }
 
+    /**
+     * Annule une validation consommée par erreur (ex. Trou fermé pendant le
+     * collector) : retire l'appid et décrémente le compteur, sans passer sous 0.
+     */
+    async rollbackGame(userDb, season, appid) {
+        await this.Model.query()
+            .where("userId", userDb.id)
+            .where("season", season)
+            .patch({
+                nbValidatedGames: HoleStats.raw(
+                    'GREATEST(COALESCE("nbValidatedGames", 0) - 1, 0)',
+                ),
+                completedGames: HoleStats.raw(
+                    'array_remove(COALESCE("completedGames", ARRAY[]::varchar[]), ?)',
+                    [String(appid)],
+                ),
+            });
+    }
+
     setCurrentBoss(userDb, season, bossId) {
         return this.Model.query()
             .where("userId", userDb.id)
