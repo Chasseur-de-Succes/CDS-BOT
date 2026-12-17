@@ -4,6 +4,7 @@ const {
     TowerRepository,
     UserRepository,
     TowerStatsRepository,
+    HoleRepository,
 } = require("../../../repositories");
 const { createError } = require("../../../util/envoiMsg");
 
@@ -13,8 +14,12 @@ const classement = async (interaction, options) => {
     const client = interaction.client;
     const guildId = interaction.guildId;
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    // soit saison donnée en option, sinon saison courante
-    const season = options.getInteger("saison") ?? currentTower?.season;
+    const currentHole = await HoleRepository.findCurrentSeason(guildId);
+    // soit saison donnée en option, sinon saison courante (Tour ou Trou)
+    const season =
+        options.getInteger("saison") ??
+        currentTower?.season ??
+        currentHole?.season;
 
     if (season === undefined) {
         return interaction.reply({
@@ -36,7 +41,7 @@ const classement = async (interaction, options) => {
     }
 
     logger.info(
-        `[TOWER] ${interaction.user.tag} consulte le classement de la saison ${season} (saison en cours: ${currentTower?.season})`,
+        `[TOWER] ${interaction.user.tag} consulte le classement de la saison ${season}`,
     );
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });

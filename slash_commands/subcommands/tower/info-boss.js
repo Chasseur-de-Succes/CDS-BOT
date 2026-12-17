@@ -3,13 +3,16 @@ const {
     displayHealth,
     getRandomPrivateJokes,
 } = require("../../../util/events/tower/towerUtils");
-const { TowerRepository } = require("../../../repositories");
+const { TowerRepository, HoleRepository } = require("../../../repositories");
 const { buildBossInfoFields } = require("../../../util/events/common/bossInfo");
 
 const infoBoss = async (interaction, options) => {
     const guildId = interaction.guildId;
+    // La Tour peut être terminée alors que le Trou tourne encore : on garde la
+    // saison courante via l'un ou l'autre pour continuer à répondre.
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const season = currentTower.season;
+    const currentHole = await HoleRepository.findCurrentSeason(guildId);
+    const season = currentTower?.season ?? currentHole?.season;
     if (typeof season === "undefined") {
         return interaction.reply({
             content: "Aucune saison en cours.",
@@ -17,11 +20,12 @@ const infoBoss = async (interaction, options) => {
         });
     }
 
-    // Récupère le boss courant non mort
-    const currentBoss = await TowerRepository.findCurrentBoss(
-        currentTower.id,
-        currentTower.season,
-    );
+    const tower =
+        currentTower ??
+        (await TowerRepository.findAnyByGuildIdAndSeason(guildId, season));
+    const currentBoss = tower
+        ? await TowerRepository.findCurrentBoss(tower.id, season)
+        : null;
     if (!currentBoss) {
         return interaction.reply({
             content: "Aucun boss n'est actif actuellement.",

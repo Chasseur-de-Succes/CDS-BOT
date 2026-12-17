@@ -7,6 +7,7 @@ const {
     GameRepository,
     TowerRepository,
     TowerStatsRepository,
+    HoleRepository,
 } = require("../../../repositories");
 
 const mesJeux = async (interaction) => {
@@ -25,11 +26,15 @@ const mesJeux = async (interaction) => {
         });
     }
 
-    // saison en cours (via la ligne Tower)
+    // saison en cours (Tour en cours ou Trou encore ouvert)
     const currentTower = await TowerRepository.findCurrentSeason(
         interaction.guildId,
     );
-    if (!currentTower) {
+    const currentHole = await HoleRepository.findCurrentSeason(
+        interaction.guildId,
+    );
+    const season = currentTower?.season ?? currentHole?.season;
+    if (typeof season === "undefined") {
         return interaction.editReply({
             embeds: [createError("L'événement n'a pas encore commencé !")],
         });
@@ -38,7 +43,7 @@ const mesJeux = async (interaction) => {
     // récup les stats tower de l'user pour la saison
     const towerStats = await TowerStatsRepository.findByUserAndSeason(
         userDb,
-        currentTower.season,
+        season,
     );
     if (!towerStats) {
         return interaction.editReply({
@@ -51,7 +56,7 @@ const mesJeux = async (interaction) => {
         return interaction.editReply({
             embeds: [
                 createError(
-                    `Tu n'as validé aucun jeu pour la saison ${currentTower.season}.`,
+                    `Tu n'as validé aucun jeu pour la saison ${season}.`,
                 ),
             ],
         });
@@ -70,7 +75,7 @@ const mesJeux = async (interaction) => {
 
     const embed = new EmbedBuilder()
         .setColor(CORNFLOWER_BLUE)
-        .setTitle(`🗼 Saison ${currentTower.season} — Tes jeux validés`)
+        .setTitle(`🗼 Saison ${season} — Tes jeux validés`)
         .setFooter({
             text: `${completedGames.length} jeu(x) validé(s)`,
         });
