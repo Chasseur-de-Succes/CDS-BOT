@@ -477,7 +477,7 @@ ${ASCII_NOT_100}`,
                 .setCustomId("hole_validate")
                 .setLabel(
                     holeBoss
-                        ? "⚔️ Attaquer Camper Hunter"
+                        ? "⚔️ Attaquer Camper-Hunter"
                         : "🕳️ Jeter dans le trou",
                 )
                 .setStyle(ButtonStyle.Secondary),
