@@ -42,7 +42,7 @@ const inscription = async (interaction, options) => {
     }
 
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const season = currentTower.season;
+    const season = currentTower?.season;
 
     // si la saison n'a pas encore commencé (à faire manuellement via commande '/admin tower start')
     if (typeof season === "undefined") {
