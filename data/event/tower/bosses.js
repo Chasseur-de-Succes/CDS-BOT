@@ -6,12 +6,16 @@
  * `data/img/event/tower/<slug>.<ext>` (carrée ou portrait) ; l'état « vaincu »
  * est produit à l'affichage (désaturation + tampon « BANNI »).
  *
- * Types de faiblesse : GENRE, TAG, PUBLISHER, DEVELOPER, DECADE, LANGUAGE,
- * TITLE, ACHIEVEMENT, PLAYTIME, RELEASE_DATE, RARE_ACHIEVEMENT, CATEGORY,
- * PRICE, METACRITIC, RECOMMENDATIONS, PLATFORM, SUCCESS_COUNT, DELISTED,
- * BACKLOG.
+ * Types de faiblesse implémentés : GENRE, TAG, PUBLISHER, DEVELOPER, DECADE,
+ * LANGUAGE, TITLE, ACHIEVEMENT, RARE_ACHIEVEMENT, CATEGORY, METACRITIC,
+ * SUCCESS_COUNT.
  *
- * Types de bouclier : voir le plan §8.8.
+ * Types de bouclier implémentés : INDIE_COUNT, PRE_2015_COUNT, GENRE_COUNT,
+ * TAG_COUNT, PUBLISHER_COUNT, DEVELOPER_COUNT, LANGUAGE_COUNT, SUCCESS_COUNT,
+ * METACRITIC_COUNT, RARE_ACHIEVEMENT_COUNT, TITLE_WORD_COUNT,
+ * DESCRIPTION_WORD_COUNT, ACHIEVEMENT_WORD_COUNT, ACHIEVEMENT_HOUR_COUNT,
+ * RELEASE_DAY_COUNT, COMPLETION_DAY_COUNT, CATEGORY_COUNT.
+ * Les types du plan §8.7/§8.8 non listés ici restent à implémenter.
  */
 module.exports = {
     2: [

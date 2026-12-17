@@ -2,6 +2,10 @@ const { EmbedBuilder, MessageFlags } = require("discord.js");
 const { createError, createLogs } = require("../../../../util/envoiMsg");
 const { TowerRepository } = require("../../../../repositories");
 
+// Types réellement gérés par `util/events/tower/bossCombat.js`.
+// Les autres types du plan (PLAYTIME, PRICE, DELISTED, BACKLOG, etc.) ne sont
+// pas encore implémentés : on ne les propose pas pour éviter un `set` sans
+// effet.
 const WEAKNESS_TYPES = [
     "GENRE",
     "TAG",
@@ -11,17 +15,10 @@ const WEAKNESS_TYPES = [
     "LANGUAGE",
     "TITLE",
     "ACHIEVEMENT",
-    "PLAYTIME",
-    "RELEASE_DATE",
     "RARE_ACHIEVEMENT",
     "CATEGORY",
-    "PRICE",
     "METACRITIC",
-    "RECOMMENDATIONS",
-    "PLATFORM",
     "SUCCESS_COUNT",
-    "DELISTED",
-    "BACKLOG",
 ];
 
 const SHIELD_TYPES = [
@@ -32,22 +29,16 @@ const SHIELD_TYPES = [
     "PUBLISHER_COUNT",
     "DEVELOPER_COUNT",
     "LANGUAGE_COUNT",
-    "PRICE_COUNT",
     "SUCCESS_COUNT",
     "METACRITIC_COUNT",
     "RARE_ACHIEVEMENT_COUNT",
     "TITLE_WORD_COUNT",
     "DESCRIPTION_WORD_COUNT",
-    "TITLE_LETTER_COUNT",
     "ACHIEVEMENT_WORD_COUNT",
     "ACHIEVEMENT_HOUR_COUNT",
     "RELEASE_DAY_COUNT",
     "COMPLETION_DAY_COUNT",
-    "PLAYTIME_COUNT",
-    "PLAYTIME_MOD_COUNT",
     "CATEGORY_COUNT",
-    "DELISTED_COUNT",
-    "BACKLOG_COUNT",
 ];
 
 const INT_FIELDS = [
