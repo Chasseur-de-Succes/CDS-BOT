@@ -93,6 +93,17 @@ function getTowerLore(boss, season) {
 }
 
 /**
+ * Épilogue d'un boss de la Tour vaincu (partie narrative de `killed`).
+ */
+function getTowerKilledLore(boss, season) {
+    const bossMessages = TOWER_CONSTANTS.MESSAGE[String(season)]?.BOSS;
+    const entry = Array.isArray(bossMessages)
+        ? bossMessages[boss?.order ?? 0]
+        : null;
+    return stripPlaceholderLines(entry?.killed);
+}
+
+/**
  * Lore du boss du Trou.
  */
 function getHoleLore(season) {
@@ -147,7 +158,11 @@ function buildTowerFeedEmbed({
             : "⛔ **Événement arrêté.**";
         const bossLine =
             boss && boss.hp <= 0 ? `\n\n**${boss.name}** - vaincu ✅` : "";
-        embed.setDescription(`${status}${bossLine}`);
+        const lore =
+            boss && boss.hp <= 0 ? getTowerKilledLore(boss, season) : "";
+        embed.setDescription(
+            `${status}${bossLine}${lore ? `\n\n${lore}` : ""}`,
+        );
         embed.addFields(buildActionsField(actions));
         return embed;
     }
@@ -158,7 +173,9 @@ function buildTowerFeedEmbed({
         return embed;
     }
 
-    const lore = getTowerLore(boss, season);
+    const lore = bossAlive
+        ? getTowerLore(boss, season)
+        : getTowerKilledLore(boss, season);
     const status = bossAlive
         ? `**${boss.name}** - \`${boss.hp}/${boss.maxHp}\` PV\n${displayHealth(boss)}`
         : `**${boss.name}** - vaincu ✅`;
