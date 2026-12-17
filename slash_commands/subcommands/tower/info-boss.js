@@ -8,7 +8,7 @@ const { TowerRepository } = require("../../../repositories");
 const infoBoss = async (interaction, options) => {
     const guildId = interaction.guildId;
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const season = currentTower.season;
+    const season = currentTower?.season;
     if (typeof season === "undefined") {
         return interaction.reply({
             content: "Aucune saison en cours.",

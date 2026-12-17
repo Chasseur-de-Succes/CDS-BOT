@@ -12,10 +12,13 @@ const classement = async (interaction, options) => {
     const guildId = interaction.guildId;
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
     // soit saison donnée en option, sinon saison courante
-    const season = options.getInteger("saison") ?? currentTower.season;
-    // si pas de saison en cours
-    if (!season) {
-        // TODO
+    const season = options.getInteger("saison") ?? currentTower?.season;
+
+    if (season === undefined) {
+        return interaction.reply({
+            content: "Aucune saison en cours.",
+            flags: MessageFlags.Ephemeral,
+        });
     }
 
     const authorDb = await UserRepository.findByDiscordUser(interaction.user);
@@ -31,7 +34,7 @@ const classement = async (interaction, options) => {
     }
 
     logger.info(
-        `[TOWER] ${interaction.user.tag} consulte le classement de la saison ${season} (saison en cours: ${currentTower.season})`,
+        `[TOWER] ${interaction.user.tag} consulte le classement de la saison ${season}`,
     );
 
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
