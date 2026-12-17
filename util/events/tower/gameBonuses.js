@@ -75,16 +75,25 @@ async function fetchAchievementMetadata(client, appid, steamId = null) {
  * du jeu, dans l'ordre Steam (genres d'abord, puis tags).
  */
 function computeMonthlyBonuses(monthlyFields = [], genres = [], tags = []) {
-    const genreOrder = new Map(genres.map((genre, index) => [genre.id, index]));
-    const tagOrder = new Map(tags.map((tag, index) => [tag.tagId, index]));
+    // Les ids Steam arrivent en string côté genres (`"1"`) et en number côté
+    // tags (`1685`), alors que `ClueField.value` est un integer en base.
+    // On normalise tout en number pour que les deux types matchent.
+    const genreOrder = new Map(
+        genres.map((genre, index) => [Number(genre.id), index]),
+    );
+    const tagOrder = new Map(
+        tags.map((tag, index) => [Number(tag.tagId), index]),
+    );
     const rank = (field) =>
         (field.type === "genre"
-            ? genreOrder.get(field.value)
-            : tagOrder.get(field.value)) ?? 0;
+            ? genreOrder.get(Number(field.value))
+            : tagOrder.get(Number(field.value))) ?? 0;
 
     const matches = monthlyFields
         .filter((field) =>
-            (field.type === "genre" ? genreOrder : tagOrder).has(field.value),
+            (field.type === "genre" ? genreOrder : tagOrder).has(
+                Number(field.value),
+            ),
         )
         .sort((a, b) =>
             a.type !== b.type
