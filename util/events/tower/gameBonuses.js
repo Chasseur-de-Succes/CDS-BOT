@@ -17,8 +17,16 @@ async function fetchGameMetadata(client, appid, { withDetails = false } = {}) {
 
     let appDetails = null;
     if (withDetails) {
-        const response = await client.getAppDetails(appid);
-        appDetails = response?.body?.[appid]?.data ?? null;
+        // Les métadonnées détaillées sont optionnelles : une erreur Steam ne
+        // doit jamais bloquer la validation (pas de critique, pas de malus).
+        try {
+            const response = await client.getAppDetails(appid);
+            appDetails = response?.body?.[appid]?.data ?? null;
+        } catch (err) {
+            logger.warn(
+                `.. détails Steam indisponibles pour ${appid} : ${err.message ?? err}`,
+            );
+        }
     }
 
     return {
@@ -48,10 +56,37 @@ async function fetchGameMetadata(client, appid, { withDetails = false } = {}) {
  * À appeler uniquement si la faiblesse/bouclier du boss en a besoin.
  */
 async function fetchAchievementMetadata(client, appid, steamId = null) {
+    // Chaque appel est isolé : un endpoint en erreur ne doit pas empêcher de
+    // calculer la faiblesse/le bouclier à partir des autres métadonnées.
+    const safeCall = async (label, call, fallback) => {
+        try {
+            return await call();
+        } catch (err) {
+            logger.warn(
+                `.. ${label} indisponible pour ${appid} : ${err.message ?? err}`,
+            );
+            return fallback;
+        }
+    };
+
     const [globalResponse, schema, playerAchievements] = await Promise.all([
-        client.getAchievements(appid),
-        client.getSchemaForGame(appid),
-        steamId ? client.getPlayerAchievements(steamId, appid) : [],
+        safeCall(
+            "succès globaux Steam",
+            () => client.getAchievements(appid),
+            null,
+        ),
+        safeCall(
+            "schéma des succès Steam",
+            () => client.getSchemaForGame(appid),
+            null,
+        ),
+        steamId
+            ? safeCall(
+                  "succès du joueur Steam",
+                  () => client.getPlayerAchievements(steamId, appid),
+                  [],
+              )
+            : [],
     ]);
 
     const globalAchievements =
