@@ -305,6 +305,9 @@ async function applyShieldProgress({
     // DEV uniquement : force la condition du bouclier pour tester sa
     // progression sans dépendre des métadonnées du jeu.
     forceMatch = false,
+    // Incrément atomique fourni par le repository (Tour). Sans callback, on
+    // garde l'ancien comportement pour les tests / usages hors DB.
+    incrementShield = null,
 }) {
     if (!boss?.shieldActive || !shieldType) {
         return {
@@ -333,6 +336,35 @@ async function applyShieldProgress({
             shieldCurrent: boss.shieldCurrent ?? 0,
             shieldActive: true,
             breakDamage: 0,
+        };
+    }
+
+    // Chemin normal en production : incrément atomique en base.
+    if (typeof incrementShield === "function" && boss?.id) {
+        const updated = await incrementShield(boss.id, { nextShieldValue });
+        if (!updated) {
+            // Un autre joueur a brisé le bouclier entre-temps.
+            return {
+                broke: false,
+                matched: false,
+                shieldCurrent: boss.shieldCurrent ?? 0,
+                shieldActive: false,
+                breakDamage: 0,
+            };
+        }
+
+        boss.shieldCurrent = updated.shieldCurrent;
+        boss.shieldActive = updated.shieldActive;
+        if (updated.shieldValue !== undefined) {
+            boss.shieldValue = updated.shieldValue;
+        }
+
+        return {
+            broke: !updated.shieldActive,
+            matched: true,
+            shieldCurrent: updated.shieldCurrent,
+            shieldActive: updated.shieldActive,
+            breakDamage: updated.breakDamage,
         };
     }
 

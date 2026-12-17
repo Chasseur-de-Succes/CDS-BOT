@@ -125,6 +125,26 @@ class HoleRepository extends BaseRepository {
         return HoleBoss.query().findById(id).patch(data);
     }
 
+    /**
+     * Inflige des dégâts de façon atomique (verrou de ligne) et renvoie les PV
+     * avant/après.
+     *
+     * @returns {Promise<{oldHp:number,newHp:number}|null>}
+     */
+    damageBoss(id, damage) {
+        return HoleBoss.transaction(async (trx) => {
+            const boss = await HoleBoss.query(trx).findById(id).forUpdate();
+            if (!boss) return null;
+
+            const oldHp = boss.hp ?? 0;
+            const newHp = Math.max(0, oldHp - Number(damage));
+            if (newHp !== oldHp) {
+                await HoleBoss.query(trx).findById(id).patch({ hp: newHp });
+            }
+            return { oldHp, newHp };
+        });
+    }
+
     createBosses(holeId, season, bosses) {
         return HoleBoss.query().insert(
             bosses.map((boss, index) => ({

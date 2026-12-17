@@ -532,6 +532,8 @@ async function seasonTwo(
         achievementMetadata,
         // DEV uniquement : force la progression du bouclier.
         forceMatch: process.env.DEV_FORCE_SHIELD === "true",
+        // Incrément atomique partagé par tous les joueurs.
+        incrementShield: TowerRepository.incrementShield,
     });
 
     // Dégâts infligés
@@ -561,11 +563,16 @@ async function seasonTwo(
     // sinon le classement sous-compte systématiquement les bris de bouclier.
     await TowerStatsRepository.addDamage(userDb, SEASON, totalDamage);
 
-    const oldHp = currentBoss.hp;
+    // Dégâts appliqués atomiquement (verrou de ligne).
+    const damageResult = await TowerRepository.damageBoss(
+        currentBoss.id,
+        totalDamage,
+    );
+    const oldHp = damageResult?.oldHp ?? currentBoss.hp;
     // Plancher à 0 : un boss mort ne doit jamais descendre en négatif.
-    const newHp = Math.max(0, oldHp - totalDamage);
+    const newHp =
+        damageResult?.newHp ?? Math.max(0, oldHp - totalDamage);
     currentBoss.hp = newHp;
-    await TowerRepository.patchBoss(currentBoss.id, { hp: newHp });
 
     // Journal du feed : dégâts, coup critique, bouclier brisé, découvertes.
     // Les entrées de mort/fin sont écrites plus bas, dans leur branche.

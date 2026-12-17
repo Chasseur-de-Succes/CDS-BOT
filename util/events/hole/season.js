@@ -387,11 +387,12 @@ async function holeSeason(
     });
     await HoleStatsRepository.addDamage(userDb, season, dmg);
 
-    const oldHp = boss.hp;
+    // Dégâts appliqués atomiquement (verrou de ligne).
+    const damageResult = await HoleRepository.damageBoss(boss.id, dmg);
+    const oldHp = damageResult?.oldHp ?? boss.hp;
     // Plancher à 0 : un boss mort ne doit jamais descendre en négatif.
-    const newHp = Math.max(0, oldHp - dmg);
+    const newHp = damageResult?.newHp ?? Math.max(0, oldHp - dmg);
     boss.hp = newHp;
-    await HoleRepository.patchBoss(boss.id, { hp: newHp });
 
     // Journal du feed : les entrées de mort/fin sont écrites dans leur branche.
     await addFeedEntry(

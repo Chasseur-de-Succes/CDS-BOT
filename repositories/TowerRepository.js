@@ -167,6 +167,74 @@ class TowerRepository extends BaseRepository {
         return TowerBoss.query().findById(id).patch(data);
     }
 
+    /**
+     * Inflige des dégâts de façon atomique (verrou de ligne) et renvoie les PV
+     * avant/après. Deux validations simultanées ne peuvent plus perdre de
+     * dégâts en écrasant le même `hp`.
+     *
+     * @returns {Promise<{oldHp:number,newHp:number}|null>}
+     */
+    damageBoss(id, damage) {
+        return TowerBoss.transaction(async (trx) => {
+            const boss = await TowerBoss.query(trx).findById(id).forUpdate();
+            if (!boss) return null;
+
+            const oldHp = boss.hp ?? 0;
+            const newHp = Math.max(0, oldHp - Number(damage));
+            if (newHp !== oldHp) {
+                await TowerBoss.query(trx).findById(id).patch({ hp: newHp });
+            }
+            return { oldHp, newHp };
+        });
+    }
+
+    /**
+     * Fait progresser le bouclier d'un cran, atomiquement.
+     * `nextShieldValue` permet de mémoriser le premier éditeur/développeur.
+     *
+     * @returns {Promise<{
+     *   shieldCurrent:number,
+     *   shieldActive:boolean,
+     *   breakDamage:number,
+     *   shieldValue:string|null
+     * }|null>}
+     */
+    incrementShield(id, { nextShieldValue } = {}) {
+        return TowerBoss.transaction(async (trx) => {
+            const boss = await TowerBoss.query(trx).findById(id).forUpdate();
+            if (!boss || !boss.shieldActive) return null;
+
+            const threshold = boss.shieldThreshold ?? 0;
+            const shieldCurrent = Math.min(
+                (boss.shieldCurrent ?? 0) + 1,
+                threshold,
+            );
+            const shieldActive = shieldCurrent < threshold;
+            const breakDamage = shieldActive
+                ? 0
+                : Math.floor(
+                      (boss.maxHp ?? 0) *
+                          Number(boss.shieldBreakPercent ?? 0.1),
+                  );
+
+            const patch = { shieldCurrent, shieldActive };
+            if (
+                nextShieldValue !== undefined &&
+                nextShieldValue !== boss.shieldValue
+            ) {
+                patch.shieldValue = nextShieldValue;
+            }
+            await TowerBoss.query(trx).findById(id).patch(patch);
+
+            return {
+                shieldCurrent,
+                shieldActive,
+                breakDamage,
+                shieldValue: patch.shieldValue ?? boss.shieldValue,
+            };
+        });
+    }
+
     async isAllBossDead(season) {
         return (
             (await TowerBoss.query()
