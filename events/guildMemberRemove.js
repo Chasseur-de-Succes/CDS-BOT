@@ -98,14 +98,38 @@ module.exports = {
             seller: userDB.discordId,
             notSold: true,
         });
-        const results = await Promise.all(
-            itemsShop.map((item) => GameItemShopRepository.delete(item.id)),
+        const results = await Promise.allSettled(
+            itemsShop.map(async (item) => {
+                try {
+                    const result = await GameItemShopRepository.delete(item.id);
+
+                    return {
+                        itemId: item.id,
+                        deleted: result,
+                    };
+                } catch (error) {
+                    throw {
+                        itemId: item.id,
+                        deleted: error,
+                    };
+                }
+            }),
         );
 
-        const allDeleted = results.every((result) => result > 0);
-        if (!allDeleted) {
+        const failedItems = results.filter(
+            (result) =>
+                result.status === "rejected" || result.value.deleted !== 1,
+        );
+
+        for (const result of failedItems) {
             logger.error(
-                `Erreur lors de la suppression des items de l'user '${userDB.discordId}' (${userDB.username}) du shop`,
+                `Erreur lors de la suppression de l'item '${result.reason.itemId}' du shop pour l'user '${userDB.discordId}' (${userDB.username}). Raison: ${result.reason.deleted.message}`,
+            );
+        }
+
+        if (failedItems.length > 0) {
+            logger.error(
+                `${failedItems.length}/${results.length} item(s) n'ont pas pu être supprimés du shop pour l'user '${userDB.discordId}' (${userDB.username})`,
             );
         }
     },
