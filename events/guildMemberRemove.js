@@ -7,7 +7,11 @@ const {
     editMsgHubGroup,
 } = require("../util/msg/group");
 const { discordTimestamp } = require("../util/discordFormatters");
-const { UserRepository, GroupRepository } = require("../repositories");
+const {
+    UserRepository,
+    GroupRepository,
+    GameItemShopRepository,
+} = require("../repositories");
 
 module.exports = {
     name: Events.GuildMemberRemove,
@@ -87,6 +91,46 @@ module.exports = {
             } else {
                 await leaveGroup(client, guildId, group, userDB);
             }
+        }
+
+        // remove all items in shop
+        const itemsShop = await GameItemShopRepository.findGameItemShopBy({
+            seller: userDB.discordId,
+            notSold: true,
+        });
+        const results = await Promise.allSettled(
+            itemsShop.map(async (item) => {
+                try {
+                    const result = await GameItemShopRepository.delete(item.id);
+
+                    return {
+                        itemId: item.id,
+                        deleted: result,
+                    };
+                } catch (error) {
+                    throw {
+                        itemId: item.id,
+                        deleted: error,
+                    };
+                }
+            }),
+        );
+
+        const failedItems = results.filter(
+            (result) =>
+                result.status === "rejected" || result.value.deleted !== 1,
+        );
+
+        for (const result of failedItems) {
+            logger.error(
+                `Erreur lors de la suppression de l'item '${result.reason.itemId}' du shop pour l'user '${userDB.discordId}' (${userDB.username}). Raison: ${result.reason.deleted.message}`,
+            );
+        }
+
+        if (failedItems.length > 0) {
+            logger.error(
+                `${failedItems.length}/${results.length} item(s) n'ont pas pu être supprimés du shop pour l'user '${userDB.discordId}' (${userDB.username})`,
+            );
         }
     },
 };

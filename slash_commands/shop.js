@@ -2,6 +2,7 @@ const { SlashCommandBuilder, InteractionContextType } = require("discord.js");
 const { jeux, list, sell, remove } = require("./subcommands/shop");
 const { GameItemShopRepository } = require("../repositories");
 const { getGameAutocompleteOptions } = require("../util/autocompleteUtils");
+const { MIN_PRICE_SHOP } = require("../util/constants");
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -33,7 +34,9 @@ module.exports = {
                 .addIntegerOption((option) =>
                     option
                         .setName("prix")
-                        .setDescription(`Prix du jeu (en ${process.env.MONEY})`)
+                        .setDescription(
+                            `Prix du jeu (en ${process.env.MONEY}, minimum : ${MIN_PRICE_SHOP})`,
+                        )
                         .setRequired(true),
                 ),
         )
