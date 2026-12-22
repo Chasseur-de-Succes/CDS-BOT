@@ -149,6 +149,7 @@ async function seasonTwo(
         firstUnlock,
         season: season,
         tower,
+        userDb,
         withDetails: true,
     });
 
@@ -563,6 +564,7 @@ async function seasonTwo(
         bonus: dmgBonus,
         weaknessMatch,
         criticalBonus,
+        multiplier: bonuses.dmgMultiplier,
     });
 
     // Découverte collective : le premier déclenchement révèle la mécanique à

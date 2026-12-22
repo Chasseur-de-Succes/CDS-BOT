@@ -19,4 +19,5 @@ module.exports = {
     HoleStatsRepository: require("./HoleStatsRepository"),
     GameItemShopRepository: require("./GameItemShopRepository"),
     EventFeedRepository: require("./EventFeedRepository"),
+    StalkerBonusRepository: require("./StalkerBonusRepository"),
 };

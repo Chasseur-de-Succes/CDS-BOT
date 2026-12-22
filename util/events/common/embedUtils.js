@@ -31,7 +31,19 @@ function initEmbed(title, url, desc, color, footer, infoBonus) {
             inline: false,
         });
     }
-    if (infoBonus.isHiddenApp) {
+    if (infoBonus.stalkerBonus) {
+        embed.addFields({
+            name: "🕹️ Un ancien adversaire…",
+            value: "Tiens donc… Un ancien adversaire vous vient en aide ! Vous pensiez avoir vaincu les Stalkers l'année dernière, mais certains semblent avoir décidé de changer de camp. Vous découvrez un jeu bonus laissé par l'un d'eux : son soutien renforce votre attaque !",
+            inline: true,
+        });
+    } else if (infoBonus.stalkerAlreadyClaimed) {
+        embed.addFields({
+            name: "🕹️ Un ancien adversaire…",
+            value: "Ce jeu bonus a déjà été réclamé par un autre Stalker… Pas de bonus cette fois.",
+            inline: true,
+        });
+    } else if (infoBonus.isHiddenApp) {
         embed.addFields({
             name: "🎯 Bonus caché !",
             value: "Tu as complété un jeu caché par les admins !",

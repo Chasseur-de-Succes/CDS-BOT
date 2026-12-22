@@ -108,6 +108,7 @@ async function holeSeason(
         firstUnlock,
         season,
         tower,
+        userDb,
     });
     const { infoBonus, matches } = bonuses;
 
@@ -384,6 +385,7 @@ async function holeSeason(
     const dmg = computeDamage({
         base: Number(process.env.DAMAGE) || config.DAMAGE,
         bonus: bonuses.dmgBonus,
+        multiplier: bonuses.dmgMultiplier,
     });
     await HoleStatsRepository.addDamage(userDb, season, dmg);
 

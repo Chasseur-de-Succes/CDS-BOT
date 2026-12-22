@@ -27,6 +27,7 @@ const {
     TowerStatsRepository,
     HoleRepository,
     HoleStatsRepository,
+    StalkerBonusRepository,
 } = require("../../../repositories");
 const {
     EmbedBuilder,
@@ -360,6 +361,11 @@ ${ASCII_NOT_100}`,
                 season,
                 appid,
             ).catch(() => {});
+            await StalkerBonusRepository.release({
+                season,
+                appid,
+                userId: userDb.id,
+            }).catch(() => {});
             logger.error({
                 prefix: "TOWER",
                 message: `validation annulée (${appid}) : ${err.message ?? err}`,
@@ -403,6 +409,11 @@ ${ASCII_NOT_100}`,
             await HoleStatsRepository.rollbackGame(userDb, season, appid).catch(
                 () => {},
             );
+            await StalkerBonusRepository.release({
+                season,
+                appid,
+                userId: userDb.id,
+            }).catch(() => {});
             logger.error({
                 prefix: "HOLE",
                 message: `validation annulée (${appid}) : ${err.message ?? err}`,

@@ -1,6 +1,9 @@
 const moment = require("moment");
 const { SEASONS } = require("../../../data/event/tower/constants.json");
-const { TowerRepository } = require("../../../repositories");
+const {
+    TowerRepository,
+    StalkerBonusRepository,
+} = require("../../../repositories");
 const { refreshEventFeed } = require("../common/eventFeed");
 
 /**
@@ -166,6 +169,7 @@ function computeHiddenBonus(appid, season) {
         isHiddenApp: !!hiddenMap && Object.hasOwn(hiddenMap, appidStr),
         hiddenMap,
         appidStr,
+        seasonConfig,
     };
 }
 
@@ -199,6 +203,9 @@ function computeBacklogBonus(firstUnlock, season) {
  *   monthlyFields: object[],
  *   matches: object[],
  *   isHiddenApp: boolean,
+ *   stalkerBonus: boolean,
+ *   stalkerAlreadyClaimed: boolean,
+ *   dmgMultiplier: number,
  *   isMonthlyGenre: boolean,
  *   isMonthlyTag: boolean,
  *   metadata: object,
@@ -212,9 +219,28 @@ async function computeGameBonuses({
     firstUnlock,
     season,
     tower,
+    userDb,
     withDetails = false,
+    claimStalkerBonus,
 }) {
     const hidden = computeHiddenBonus(appid, season);
+    const stalkerMultiplier =
+        Number(hidden.seasonConfig.STALKER_BONUS_MULTIPLIER) || 0;
+    const isStalkerGame = hidden.isHiddenApp && stalkerMultiplier > 1;
+
+    // Un jeu Stalker ne donne son bonus qu'une seule fois par saison, tous
+    // joueurs confondus. Le claim est atomique (contrainte UNIQUE en base) :
+    // le premier à valider le jeu remporte le bonus.
+    let stalkerBonus = false;
+    if (isStalkerGame && userDb?.id) {
+        const claim = claimStalkerBonus ?? StalkerBonusRepository.tryClaim;
+        stalkerBonus = await claim({ season, appid, userId: userDb.id });
+    }
+    const stalkerAlreadyClaimed = isStalkerGame && !stalkerBonus;
+    // Sans claim gagné, un jeu Stalker se comporte comme un jeu normal.
+    const hiddenGrantsBonus =
+        hidden.isHiddenApp && (!isStalkerGame || stalkerBonus);
+
     const metadata = await fetchGameMetadata(client, appid, { withDetails });
     const monthlyFields = await TowerRepository.findMonthlyFields(
         tower?.msgClueId,
@@ -228,6 +254,8 @@ async function computeGameBonuses({
 
     const infoBonus = {
         isHiddenApp: hidden.isHiddenApp,
+        stalkerBonus,
+        stalkerAlreadyClaimed,
         genresFound: monthly.genresFound,
         tagFound: monthly.tagFound,
     };
@@ -237,15 +265,17 @@ async function computeGameBonuses({
     let bonusLog = "";
 
     if (
-        hidden.isHiddenApp ||
+        hiddenGrantsBonus ||
         monthly.isMonthlyGenre ||
         monthly.isMonthlyTag ||
         backlog.nbDiffYears >= backlog.nbYearsSmallBonus
     ) {
         step++;
 
-        if (hidden.isHiddenApp) {
-            bonusLog = `> -- jeu caché de \`${hidden.hiddenMap[hidden.appidStr]}\`\n`;
+        if (hiddenGrantsBonus) {
+            bonusLog = isStalkerGame
+                ? `> -- jeu bonus Stalker de \`${hidden.hiddenMap[hidden.appidStr]}\` (x${stalkerMultiplier})\n`
+                : `> -- jeu caché de \`${hidden.hiddenMap[hidden.appidStr]}\`\n`;
         }
         if (monthly.isMonthlyGenre) {
             bonusLog += `> -- genre du mois (${monthly.genresFound})\n`;
@@ -269,7 +299,7 @@ async function computeGameBonuses({
         }
 
         if (
-            hidden.isHiddenApp ||
+            hiddenGrantsBonus ||
             monthly.isMonthlyGenre ||
             monthly.isMonthlyTag
         ) {
@@ -277,14 +307,23 @@ async function computeGameBonuses({
         }
     }
 
+    // Bonus Stalker : double la montée (étages/profondeur) et les dégâts.
+    // Le multiplicateur s'applique au total, autres bonus compris.
+    const stepMultiplier = stalkerBonus ? stalkerMultiplier : 1;
+    const dmgMultiplier = stalkerBonus ? stalkerMultiplier : 1;
+    step *= stepMultiplier;
+
     return {
         step,
         dmgBonus,
+        dmgMultiplier,
         infoBonus,
         bonusLog,
         monthlyFields,
         matches: monthly.matches,
         isHiddenApp: hidden.isHiddenApp,
+        stalkerBonus,
+        stalkerAlreadyClaimed,
         isMonthlyGenre: monthly.isMonthlyGenre,
         isMonthlyTag: monthly.isMonthlyTag,
         metadata,

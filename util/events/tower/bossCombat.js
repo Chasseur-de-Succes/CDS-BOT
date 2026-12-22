@@ -60,13 +60,15 @@ function computeDamage({
     bonus = 0,
     weaknessMatch = false,
     criticalBonus = 2,
+    multiplier = 1,
 }) {
     // `process.env.*` renvoie toujours une string : sans coercion explicite,
     // `"1" + 0 + 2` donne `"102"` (concaténation) au lieu de 3.
     return (
-        Number(base) +
-        Number(bonus) +
-        (weaknessMatch ? Number(criticalBonus) : 0)
+        (Number(base) +
+            Number(bonus) +
+            (weaknessMatch ? Number(criticalBonus) : 0)) *
+        Number(multiplier)
     );
 }
 

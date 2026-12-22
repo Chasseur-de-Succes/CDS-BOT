@@ -22,4 +22,5 @@ module.exports = {
     MetaAchievementTiers: require("./MetaAchievementTiers"),
     GameItemShop: require("./GameItemShop"),
     EventFeedEntry: require("./EventFeedEntry"),
+    StalkerBonusClaim: require("./StalkerBonusClaim"),
 };

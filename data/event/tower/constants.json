@@ -250,16 +250,22 @@
             "NB_YEARS_SMALL_BONUS": 5,
             "NB_YEARS_BONUS": 10,
             "HEAL_CHANCE": 0,
+            "STALKER_BONUS_MULTIPLIER": 2,
             "HIDDEN_GAME_APPID": {
-                "489830": "Cyborg",
-                "260230": "Cyborg",
-                "292570": "Tigrou",
-                "851850": "Tigrou",
-                "1634860": "Nanaki",
-                "881020": "Nanaki",
-                "292030": "Sqweeb",
                 "237930": "Sqweeb",
-                "22380": "Kekwel"
+                "1376200": "Sqweeb",
+                "1888930": "Tigrou",
+                "1794680": "Tigrou",
+                "282070": "Redfang",
+                "962580": "Redfang",
+                "1817230": "Nanaki",
+                "1627570": "Nanaki",
+                "731490": "Cyborg",
+                "1191580": "Cyborg",
+                "996580": "Aluroth",
+                "241600": "Aluroth",
+                "22380": "Kekwel",
+                "220": "Kekwel"
             }
         }
     },
