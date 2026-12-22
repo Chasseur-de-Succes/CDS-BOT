@@ -9,7 +9,7 @@ module.exports = {
     2: [
         {
             name: "Camper-Hunter",
-            hp: 500,
+            hp: 2000,
             slug: "camper_hunter",
             order: 0,
             // Joueur derrière le boss : s'il valide un jeu une fois le boss
