@@ -1,10 +1,9 @@
 const path = require("path");
-const { reloadCommands } = require("./util/reloadCommands");
+const { reloadCommands } = require("../util/reloadCommands");
 
 console.log(`Started refreshing application (/) commands.`);
 
-//const commandsPath = "./slash_commands/";
-const commandsPath = path.join(__dirname, "slash_commands");
+const commandsPath = path.join(__dirname, "../slash_commands");
 
 (async () => {
     try {
