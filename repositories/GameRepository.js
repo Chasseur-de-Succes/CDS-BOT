@@ -45,6 +45,28 @@ class GameRepository extends BaseRepository {
     }
 
     /**
+     * Ajoute un jeu en base s'il n'existe pas déjà, sans toucher aux données
+     * existantes (succès, tags, etc.). Utilisé après une validation de jeu
+     * issu de la recherche Steam mais absent de la base.
+     */
+    async insertIfMissing({
+        appid,
+        name,
+        type = "game",
+        hasAchievements = false,
+    }) {
+        return this.Model.query()
+            .insert({
+                appid,
+                name,
+                type,
+                hasAchievements,
+            })
+            .onConflict("appid")
+            .ignore();
+    }
+
+    /**
      * Upsert un jeu Steam et synchronise sa liste de succès.
      */
     async upsertFromSteam(data) {

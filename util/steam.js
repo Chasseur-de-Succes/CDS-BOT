@@ -9,40 +9,104 @@ const { delay, crtHour } = require("../util/constants");
 const { retryAfter5min } = require("./util");
 const { sendStackTrace } = require("./envoiMsg");
 
+// Cache mémoire des recherches de jeux sur le store Steam.
+// L'autocomplete Discord est appelé à chaque frappe : on évite de refaire un
+// appel réseau pour un même terme plusieurs fois de suite.
+const STORE_SEARCH_TTL_MS = 2 * 60 * 1000;
+const STORE_SEARCH_MAX_ENTRIES = 100;
+const storeSearchCache = new Map();
+
+// Cache des infos de base d'une app Steam (`type`, `name`).
+// `appdetails` n'accepte qu'un seul appid par requête : on met le résultat en
+// cache longtemps pour ne pas refaire 10 appels à chaque recherche.
+const APP_BASIC_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const APP_BASIC_MAX_ENTRIES = 5000;
+const appBasicCache = new Map();
+
+function getCachedAppBasic(key) {
+    const entry = appBasicCache.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= Date.now()) {
+        appBasicCache.delete(key);
+        return undefined;
+    }
+    return entry.basic;
+}
+
+function setCachedAppBasic(key, basic) {
+    if (appBasicCache.size >= APP_BASIC_MAX_ENTRIES) {
+        const oldestKey = appBasicCache.keys().next().value;
+        appBasicCache.delete(oldestKey);
+    }
+    appBasicCache.set(key, {
+        expiresAt: Date.now() + APP_BASIC_TTL_MS,
+        basic,
+    });
+}
+
+function getCachedStoreSearch(key) {
+    const entry = storeSearchCache.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt <= Date.now()) {
+        storeSearchCache.delete(key);
+        return null;
+    }
+    return entry.items;
+}
+
+function setCachedStoreSearch(key, items) {
+    if (storeSearchCache.size >= STORE_SEARCH_MAX_ENTRIES) {
+        // Map conserve l'ordre d'insertion : on supprime l'entrée la plus ancienne.
+        const oldestKey = storeSearchCache.keys().next().value;
+        storeSearchCache.delete(oldestKey);
+    }
+    storeSearchCache.set(key, {
+        expiresAt: Date.now() + STORE_SEARCH_TTL_MS,
+        items,
+    });
+}
+
 module.exports = (client) => {
     // TODO revoir exports, un steam.getGamesByName sera mieux qu'un client.getGamesByName
     // -- API -- //
     /**
-     * Cherche et retourne seulement les 10 premiers jeux sur le store qui contient le mot 'gameName'
+     * Cherche les jeux du store Steam dont le nom contient `gameName`.
+     * Seuls les vrais jeux (`type === "app"`) sont retournés, et les réponses
+     * sont mises en cache quelques minutes (autocomplete Discord).
      * @param {String} gameName
-     * @returns Object JSON, au format :
-     * { "total":10,
-     *   "items":[
-     *       {
-     *           "type":"app",
-     *           "name":"Team Fortress 2",
-     *           "id":440,
-     *           "tiny_image":"https:\/\/cdn.akamai.steamstatic.com\/steam\/apps\/440\/capsule_231x87.jpg?t=1592263852",
-     *           "metascore":"92",
-     *           "platforms":{
-     *               "windows":true,
-     *               "mac":true,
-     *               "linux":true
-     *           },
-     *    "streamingvideo":false
-     *   }, ... ]
-     *  }
+     * @returns {Promise<Array>} Items au format :
+     * [{ "type":"app", "name":"Team Fortress 2", "id":440, "tiny_image":"...", ... }]
      */
     client.getGamesByName = async (gameName) => {
+        const term = String(gameName ?? "").trim();
+        if (!term) return [];
+
+        const cacheKey = term.toLowerCase();
+        const cached = getCachedStoreSearch(cacheKey);
+        if (cached) return cached;
+
         const search = await superagent
             .get("https://store.steampowered.com/api/storesearch")
             .query({
                 cc: "FR",
                 l: "fr",
-                term: gameName,
-            });
+                term,
+            })
+            // Discord n'accorde que 3 s à un autocomplete : on coupe avant.
+            .timeout({ response: 2000, deadline: 2500 });
 
-        return search.body.items;
+        // On ne garde que de vrais jeux (pas les bundles/DLC/software).
+        const items = Array.isArray(search.body?.items)
+            ? search.body.items.filter(
+                  (item) =>
+                      item?.type === "app" &&
+                      item.id != null &&
+                      typeof item.name === "string",
+              )
+            : [];
+
+        setCachedStoreSearch(cacheKey, items);
+        return items;
     };
 
     client.getAllApps = async () => {
@@ -126,6 +190,54 @@ module.exports = (client) => {
                 key: process.env.STEAM_API_KEY,
                 appids: appid,
             });
+    };
+
+    /**
+     * Récupère les infos de base d'une app Steam (`type`, `name`).
+     * Sert à ne proposer que de vrais jeux dans l'autocomplete et à retrouver
+     * le nom d'un jeu qui n'est pas encore en base.
+     * @param {Number|String} appid
+     * @returns {Promise<{type: string|null, name: string|null}|null>} Les infos, ou null si indisponible
+     */
+    client.getAppBasic = async (appid) => {
+        const key = String(appid);
+        const cached = getCachedAppBasic(key);
+        if (cached !== undefined) return cached;
+
+        try {
+            const response = await superagent
+                .get("https://store.steampowered.com/api/appdetails")
+                .query({
+                    appids: key,
+                    filters: "basic",
+                    l: "fr",
+                    cc: "FR",
+                })
+                .timeout({ response: 1000, deadline: 1500 });
+
+            const data = response.body?.[key]?.data;
+            const basic = data
+                ? { type: data.type ?? null, name: data.name ?? null }
+                : null;
+            setCachedAppBasic(key, basic);
+            return basic;
+        } catch (err) {
+            // On ne met pas en cache les échecs : un prochain essai pourra réussir.
+            logger.warn(
+                `.. infos Steam indisponibles pour ${key} : ${err.message ?? err}`,
+            );
+            return null;
+        }
+    };
+
+    /**
+     * Récupère uniquement le type d'une app Steam (`game`, `dlc`, `music`, ...).
+     * @param {Number|String} appid
+     * @returns {Promise<string|null>}
+     */
+    client.getAppType = async (appid) => {
+        const basic = await client.getAppBasic(appid);
+        return basic?.type ?? null;
     };
 
     /**
@@ -269,6 +381,100 @@ module.exports = (client) => {
             firstUnlock: firstUnlock,
             finishedAfterStart: finishedAfterStart,
         };
+    };
+
+    /**
+     * Récupère les succès débloqués par un joueur (avec leur `unlocktime`).
+     * Utilisé par les mécaniques de bouclier de la saison 2
+     * (`ACHIEVEMENT_HOUR_COUNT` notamment).
+     *
+     * @param {String|Number} steamId - Identifiant Steam de l'utilisateur.
+     * @param {Number|String} appid - AppID du jeu Steam.
+     * @returns {Promise<Array<{apiname: string, achieved: number, unlocktime: number}>>}
+     */
+    client.getPlayerAchievements = async (steamId, appid) => {
+        const response = await superagent
+            .get(
+                "http://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/",
+            )
+            .query({
+                key: process.env.STEAM_API_KEY,
+                steamid: steamId,
+                appid: appid,
+            })
+            .ok((res) => res.status < 500);
+
+        return response.body?.playerstats?.achievements ?? [];
+    };
+
+    /**
+     * Récupère le temps de jeu d'un utilisateur sur un jeu (GetOwnedGames).
+     *
+     * Sert à la détection automatique des jeux « caca » du Trou.
+     *
+     * @param {String|Number} steamId - Identifiant Steam de l'utilisateur.
+     * @param {Number|String} appid - AppID du jeu Steam.
+     * @returns {Promise<{owned: boolean, playtimeMinutes: number|null, lastPlayed: number|null}|null>}
+     *   `null` en cas d'erreur réseau ou de profil privé (choix manuel).
+     */
+    client.getPlaytime = async (steamId, appid) => {
+        const request = (withFilter) => {
+            let query = superagent
+                .get(
+                    "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/",
+                )
+                .query({
+                    key: process.env.STEAM_API_KEY,
+                    steamid: steamId,
+                    include_appinfo: 0,
+                    include_played_free_games: 1,
+                })
+                .ok((res) => res.status < 500);
+
+            if (withFilter) {
+                query = query.query(`appids_filter[0]=${appid}`);
+            }
+            return query;
+        };
+
+        const toResult = (game) => ({
+            owned: true,
+            playtimeMinutes: game.playtime_forever ?? 0,
+            lastPlayed: game.rtime_last_played ?? null,
+        });
+
+        try {
+            // 1) tentative filtrée sur l'appid
+            const filtered = await request(true);
+            const filteredGames = filtered.body?.response?.games;
+
+            if (Array.isArray(filteredGames) && filteredGames.length > 0) {
+                return toResult(filteredGames[0]);
+            }
+
+            // 2) fallback : liste complète puis filtrage local (si le filtre
+            // n'est pas supporté ou si le jeu n'est pas possédé)
+            const full = await request(false);
+            const allGames = full.body?.response?.games;
+
+            // Pas de tableau `games` => profil privé / réponse inexploitable.
+            if (!Array.isArray(allGames)) return null;
+
+            const game = allGames.find(
+                (entry) => String(entry.appid) === String(appid),
+            );
+            if (!game) {
+                return {
+                    owned: false,
+                    playtimeMinutes: null,
+                    lastPlayed: null,
+                };
+            }
+            return toResult(game);
+        } catch (err) {
+            logger.error("Erreur getPlaytime: ", err);
+            return null;
+        }
     };
 
     /**

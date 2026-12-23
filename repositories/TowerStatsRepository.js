@@ -48,6 +48,25 @@ class TowerStatsRepository extends BaseRepository {
             });
     }
 
+    /**
+     * Annule une validation consommée par erreur (ex. Tour fermée pendant le
+     * collector) : retire l'appid et décrémente le compteur, sans passer sous 0.
+     */
+    async rollbackGame(userDb, season, appid) {
+        await this.Model.query()
+            .where("userId", userDb.id)
+            .where("season", season)
+            .patch({
+                nbValidatedGames: TowerStats.raw(
+                    'GREATEST(COALESCE("nbValidatedGames", 0) - 1, 0)',
+                ),
+                completedGames: TowerStats.raw(
+                    'array_remove(COALESCE("completedGames", ARRAY[]::varchar[]), ?)',
+                    [String(appid)],
+                ),
+            });
+    }
+
     async incrementCurrentFloor(userDb, season, step = 1) {
         const stat = await TowerStats.query()
             .where("userId", userDb.id)
@@ -95,16 +114,36 @@ class TowerStatsRepository extends BaseRepository {
             });
     }
 
-    async addCompletedGame(userDb, season, appid) {
+    /**
+     * +1 bonus pour un jeu validé avec au moins un bonus.
+     * @param {object} userDb
+     * @param {number} season
+     */
+    addBonus(userDb, season) {
         return TowerStats.query()
             .where("userId", userDb.id)
             .where("season", season)
             .patch({
-                completedGames: TowerStats.raw(
-                    'COALESCE("completedGames", ARRAY[]::varchar[]) || ARRAY[?]::varchar[]',
-                    [appid],
-                ),
+                nbBonus: TowerStats.raw('COALESCE("nbBonus", 0) + 1'),
             });
+    }
+
+    /**
+     * Nombre de joueurs encore rattachés à un boss donné.
+     *
+     * `currentBoss` n'est jamais remis à NULL quand un boss meurt : le compteur
+     * n'a donc de sens que pour un boss vivant (le feed n'affiche le champ que
+     * dans ce cas).
+     *
+     * @param {number} bossId id du TowerBoss
+     * @param {number} season
+     * @returns {Promise<number>}
+     */
+    countByCurrentBoss(bossId, season) {
+        return this.Model.query()
+            .where("currentBoss", bossId)
+            .where("season", season)
+            .resultSize();
     }
 
     /* Classement */
@@ -114,6 +153,40 @@ class TowerStatsRepository extends BaseRepository {
             .orderBy("totalDamage", "desc")
             .withGraphFetched("user")
             .limit(limit);
+    }
+
+    /**
+     * Top des joueurs par nombre de jeux validés.
+     * C'est le classement affiché par `/tower classement` et par le feed.
+     */
+    findTopByValidatedGames(season, limit = 10) {
+        return this.Model.query()
+            .where("season", season)
+            .orderByRaw('COALESCE("nbValidatedGames", 0) DESC')
+            .withGraphFetched("user")
+            .limit(limit);
+    }
+
+    /**
+     * Rang du joueur pour le classement par jeux validés (footer).
+     */
+    findRankingByValidatedGames(season, userDb) {
+        return this.Model.query()
+            .select("rank", "nbValidatedGames")
+            .from(
+                TowerStats.query()
+                    .select(
+                        "userId",
+                        "nbValidatedGames",
+                        TowerStats.raw(
+                            'RANK() OVER (ORDER BY COALESCE("nbValidatedGames", 0) DESC) as rank',
+                        ),
+                    )
+                    .where("season", season)
+                    .as("ranked_stats"),
+            )
+            .where("userId", userDb.id)
+            .first();
     }
 
     findRankingForSeason(season, userDb) {

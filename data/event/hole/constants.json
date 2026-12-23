@@ -1,0 +1,50 @@
+{
+    "SEASONS": {
+        "2": {
+            "ETAGE_PAR_PALIER": 200,
+            "NB_PALIERS": 1,
+            "DAMAGE": 2,
+            "HEAL_CHANCE": 0,
+            "SEUIL_HEURES": 1,
+            "SEUIL_RATIO": 15,
+            "PROXIMITY_MESSAGES": {
+                "0.25": "🕳️ Un léger grattement résonne au loin, quelque part sous vos pieds.",
+                "0.5": "🕳️ Le bruit se rapproche. Des cailloux roulent dans le noir.",
+                "0.75": "🕳️ Une respiration lourde monte des profondeurs. Quelque chose est là.",
+                "0.9": "🕳️ Le sol tremble. Une présence énorme se déplace tout près.",
+                "0.95": "🕳️ Vous sentez un souffle chaud derrière la paroi. Il ne reste presque rien à creuser."
+            }
+        }
+    },
+    "MESSAGE": {
+        "2": {
+            "INTRO": "[Trou] Vous descendez dans le Trou.. (texte à écrire)",
+            "MYSTERIOUS": "Des bruits étranges remontent des profondeurs..\nQuelque chose semble rôder dans le noir, mais personne ne sait vraiment quoi.\nPeut-être qu'un boss vous attend au fond. Peut-être pas..",
+            "FIRST": "En jetant **${gameName}**, ${author} commence à creuser !",
+            "DESCENTE": "En jetant **${gameName}**, ${author} descend plus profondément..",
+            "HIT": "En jetant **${gameName}**, ${author} inflige des dégâts à `Camper-Hunter` !",
+            "HEAL": "En jetant **${gameName}**, ${author} soigne `Camper-Hunter`... Évidemment, c'est lui le boss !",
+            "JOIN_BOSS": "En jetant **${gameName}**, ${author} rejoint le combat contre `Camper-Hunter` !",
+            "DEAD_BOSS": "En jetant **${gameName}**, ${author} arrive au fond, mais `Camper-Hunter` est déjà vaincu.",
+            "BOSS": {
+                "created": "Le sol cède… Vous découvrez une salle remplie de **trophées dorés** et de médailles. En y regardant de plus près, ils sont en **chocolat** !\n\nAu milieu de cette collection, un soldat au casque marqué « **MOM** » bombe fièrement le torse.\n\n« Chaque trophée représente un jeu terminé à **100 %** ! Certains m'ont même demandé **trente minutes** de travail ! »\n\n*${author} atteint le fond du Trou avec **${gameName}**.*",
+                "joined": "Vous rejoignez le combat contre `Camper-Hunter` !",
+                "killed": "Camper-Hunter s'écroule au sol. Son casque roule jusqu'à vos pieds. En le ramassant, vous remarquez un petit papier glissé à l'intérieur. Vous le dépliez et lisez :\n\n« Bon, tes jeux sont peut-être discutables, mais au moins tu les termines ! On ne peut pas dire que tu sois difficile sur la qualité… Tout notre respect ! »\n\n*Les Stalkers*\n\n**P.-S.** : si on meurt, le compte Dofus de Nanaki est `NanakillerXoXo` / `BGdu69`.\n\nLes Stalkers ont visiblement encore quelques **secrets**…",
+                "dead": "`Camper-Hunter` est déjà vaincu. Le Trou n'est plus qu'un grand silence.",
+                "footer": [
+                    "Il campait depuis longtemps..",
+                    "Le bruit, c'était lui"
+                ]
+            },
+            "END": "`Camper-Hunter` est vaincu ! Le Trou est pacifié.. (texte à écrire)",
+            "BAD_ENDING": "Le Trou reste sans fond.. (texte à écrire)",
+            "START_BAD_ENDING": "Personne n'a trouvé le fond du Trou.. (texte à écrire)"
+        }
+    },
+    "PRIVATE_JOKES": [
+        "C'est profond..",
+        "On creuse, on creuse..",
+        "Il fait noir là-dedans"
+    ],
+    "ASCII_NOT_100": "```\n<CDS>\n  o7  🏆❓\n /|\n / \\\n```"
+}
