@@ -1,12 +1,14 @@
 const { CORNFLOWER_BLUE } = require("../data/colors.json");
 const { EmbedBuilder, Events } = require("discord.js");
-const { sendLogs } = require("../util/envoiMsg");
+const { sendLogs, sendStackTrace } = require("../util/envoiMsg");
 const { CDS } = require("../data/emojis.json");
 const { discordTimestamp } = require("../util/discordFormatters");
+const { UserRepository } = require("../repositories");
 
 module.exports = {
     name: Events.GuildMemberAdd,
     async execute(member) {
+        const client = member.client;
         const user = member.user;
         const timestamp = discordTimestamp(user.createdTimestamp, "R");
         const embed = new EmbedBuilder()
@@ -30,9 +32,7 @@ module.exports = {
         }
 
         // recup "a-lire"
-        const alire = member.client.channels.cache.find(
-            (r) => r.name === "💬a-lire",
-        );
+        const alire = client.channels.cache.find((r) => r.name === "💬a-lire");
         // recup "bienvenue"
         const bienvenue = member.guild.systemChannel;
 
@@ -41,11 +41,35 @@ module.exports = {
 > Si tu veux accéder au reste du Discord, c'est par ici ➡️ ${alire}
 > On espére te voir participer à la vie du groupe, et tu verras, ensemble, la chasse aux succès est encore plus amusante !`;
 
-            await member.client.channels.cache
-                .get(bienvenue.id)
-                .send(msgBienvenue);
+            await client.channels.cache.get(bienvenue.id).send(msgBienvenue);
         }
 
-        sendLogs(member.client, member.guild.id, embed);
+        // Only CDS serveur
+        if (member.guild.id === process.env.GUILD_ID) {
+            // remove leftAt
+            const userDB = await UserRepository.findByDiscordUser(user);
+            if (userDB) {
+                try {
+                    const result = await UserRepository.update(userDB.id, {
+                        leftAt: null,
+                    });
+
+                    if (result !== 1) {
+                        throw new Error(
+                            `DANGER ANONYMIZATION : impossible de supprimer le leftAt de l'utilisateur ${userDB.id}. L'utilisateur va être automatiquement anonymisé à tort ! ACTION MANUELLE REQUISE !`,
+                        );
+                    }
+                } catch (error) {
+                    logger.error(`${error.message}\n${error.stack}`);
+                    sendStackTrace(
+                        client,
+                        error,
+                        `DANGER ANONYMIZATION : impossible de supprimer le leftAt de l'utilisateur ${userDB.id}. L'utilisateur va être automatiquement anonymisé à tort ! ACTION MANUELLE REQUISE !`,
+                    );
+                }
+            }
+        }
+
+        sendLogs(client, member.guild.id, embed);
     },
 };
