@@ -16,6 +16,8 @@ const BaseModel = require("./BaseModel");
  * @property {number} nbWarning
  * @property {Object | null} profile
  * @property {Object | null} event
+ * @property {Date | null} leftAt
+ * @property {Date | null} anonymizedAt
  */
 
 class User extends BaseModel {
