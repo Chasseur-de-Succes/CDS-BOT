@@ -109,9 +109,7 @@ async function renderThumb(source, thumbFile, { dead = false } = {}) {
             .modulate({ saturation: 0.15, brightness: 0.82 })
             .composite([
                 {
-                    input: Buffer.from(
-                        buildStamp(info.width, info.height),
-                    ),
+                    input: Buffer.from(buildStamp(info.width, info.height)),
                 },
             ]);
     }
@@ -150,7 +148,8 @@ async function getBossThumbnail(boss, { event = "tower", order } = {}) {
 
     const normalSource = findSource(dir, slug);
     const deadSource = findSource(dir, slug, "_dead");
-    const source = state === "dead" ? (deadSource ?? normalSource) : normalSource;
+    const source =
+        state === "dead" ? (deadSource ?? normalSource) : normalSource;
 
     if (!source) {
         logger.warn({
