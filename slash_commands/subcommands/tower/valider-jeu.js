@@ -87,8 +87,10 @@ const validerJeu = async (interaction, options) => {
     }
 
     // Saison : Tour en cours ou Trou en cours (la Tour peut être terminée).
-    const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const currentHole = await HoleRepository.findCurrentSeason(guildId);
+    const [currentTower, currentHole] = await Promise.all([
+        TowerRepository.findCurrentSeason(guildId),
+        HoleRepository.findCurrentSeason(guildId),
+    ]);
     const season = currentTower?.season ?? currentHole?.season;
     if (typeof season === "undefined") {
         logger.info(".. évènement tower pas encore commencé");
