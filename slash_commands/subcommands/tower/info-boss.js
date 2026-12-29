@@ -10,8 +10,10 @@ const infoBoss = async (interaction, options) => {
     const guildId = interaction.guildId;
     // La Tour peut être terminée alors que le Trou tourne encore : on garde la
     // saison courante via l'un ou l'autre pour continuer à répondre.
-    const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const currentHole = await HoleRepository.findCurrentSeason(guildId);
+    const [currentTower, currentHole] = await Promise.all([
+        TowerRepository.findCurrentSeason(guildId),
+        HoleRepository.findCurrentSeason(guildId),
+    ]);
     const season = currentTower?.season ?? currentHole?.season;
     if (typeof season === "undefined") {
         return interaction.reply({
