@@ -21,8 +21,10 @@ const {
  * Le Trou réutilise son indice mensuel même après la fin de la Tour.
  */
 async function findCurrentSeasonTower(guildId) {
-    const tower = await TowerRepository.findByGuildIdAndStarted(guildId);
-    const hole = await HoleRepository.findCurrentSeason(guildId);
+    const [tower, hole] = await Promise.all([
+        TowerRepository.findByGuildIdAndStarted(guildId),
+        HoleRepository.findCurrentSeason(guildId),
+    ]);
     const season = tower?.season ?? hole?.season;
     if (typeof season === "undefined") return null;
 

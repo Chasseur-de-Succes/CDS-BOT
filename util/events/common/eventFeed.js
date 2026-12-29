@@ -23,7 +23,7 @@ const REFRESH_DELAY_MS = 2000;
 // Nombre d'actions affichées dans chaque embed.
 const MAX_ACTIONS = 5;
 // Marge sous la limite Discord de 6000 caractères pour l'ensemble des embeds.
-const MAX_EMBED_CHARS = 5900;
+const MAX_EMBED_CHARS = DISCORD_LIMITS.EMBED_TOTAL_MAX_LENGTH - 100;
 const ACTIONS_FIELD = "📜 Dernières actions";
 
 // "guildId:season" -> { timer, running, dirty }
