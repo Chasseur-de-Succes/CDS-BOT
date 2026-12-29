@@ -44,8 +44,10 @@ const inscription = async (interaction, options) => {
     }
 
     // Saison : Tour en cours ou Trou en cours (la Tour peut être terminée).
-    const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const currentHole = await HoleRepository.findCurrentSeason(guildId);
+    const [currentTower, currentHole] = await Promise.all([
+        TowerRepository.findCurrentSeason(guildId),
+        HoleRepository.findCurrentSeason(guildId),
+    ]);
     const season = currentTower?.season ?? currentHole?.season;
 
     // si la saison n'a pas encore commencé (à faire manuellement via commande '/admin tower start')
