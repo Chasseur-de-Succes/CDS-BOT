@@ -1,6 +1,6 @@
 const { AttachmentBuilder, EmbedBuilder } = require("discord.js");
 const moment = require("moment-timezone");
-const { NEW_SALON } = require("../../constants");
+const { NEW_SALON, DISCORD_LIMITS } = require("../../constants");
 const { discordTimestamp } = require("../../discordFormatters");
 const { getMonthName } = require("../../util");
 const { GREEN } = require("../../../data/colors.json");
