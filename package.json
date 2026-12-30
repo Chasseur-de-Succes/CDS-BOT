@@ -5,7 +5,8 @@
     "main": "index.js",
     "scripts": {
         "test": "echo \"Error: no test specified\" && exit 1",
-        "migrate": "knex migrate:up"
+        "migrate": "knex migrate:latest",
+        "migrate:next": "knex migrate:up"
     },
     "author": "TobiBiotex",
     "license": "AGPL-3.0",

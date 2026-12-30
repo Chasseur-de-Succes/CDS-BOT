@@ -63,7 +63,92 @@ async function getGameAutocompleteOptions(query) {
     return choices;
 }
 
+/**
+ * Formate un libellé d'autocomplete « Nom (appid) ».
+ * On réserve la place du suffixe pour ne jamais tronquer l'appid, la limite
+ * Discord étant de 100 caractères par choix.
+ * @param {string} name Nom du jeu
+ * @param {string|number} appid AppID Steam
+ * @returns {string} Libellé prêt pour Discord
+ */
+function formatGameChoice(name, appid) {
+    const suffix = ` (${appid})`;
+    const maxNameLength =
+        DISCORD_LIMITS.CHAR_LIMIT_AUTOCOMPLETE - suffix.length;
+    const truncated = truncateAutocompleteName(name ?? "");
+    const base =
+        truncated.length > maxNameLength
+            ? `${truncated.substring(0, maxNameLength - 3)}...`
+            : truncated;
+    return `${base}${suffix}`;
+}
+
+/**
+ * Autocomplete des jeux via l'API Steam (store), avec repli sur la BDD.
+ * Utilisé par `/tower valider-jeu` : un jeu peut être validé même s'il n'est
+ * pas encore connu du bot.
+ * @param {import("discord.js").Client} client Client Discord (expose getGamesByName)
+ * @param {string} query Texte recherché
+ * @returns {Promise<Array<{name: string, value: string}>>} Liste des jeux proposés
+ */
+async function getSteamGameAutocompleteOptions(client, query) {
+    const term = String(query ?? "").trim();
+    if (!term) return [];
+
+    const limit = DISCORD_LIMITS.CHOICES_PER_AUTOCOMPLETE;
+
+    // 1) Recherche Steam
+    try {
+        const items = await client.getGamesByName(term);
+
+        // L'API store ne distingue pas les jeux des DLC/soundtracks : on
+        // récupère les infos de base de chaque app en parallèle (type + nom)
+        // et on ne garde que les `game`. Le nom est ainsi déjà en cache pour
+        // la validation.
+        const enrichedItems = await Promise.all(
+            (items ?? []).map(async (item) => ({
+                item,
+                basic: await client.getAppBasic(item.id),
+            })),
+        );
+
+        const seen = new Set();
+        const choices = [];
+        for (const { item, basic } of enrichedItems) {
+            if (basic?.type !== "game") continue;
+            const appid = String(item.id);
+            if (seen.has(appid)) continue;
+            seen.add(appid);
+            choices.push({
+                name: formatGameChoice(basic.name ?? item.name, appid),
+                value: appid,
+            });
+            if (choices.length >= limit) break;
+        }
+        if (choices.length > 0) return choices;
+    } catch (err) {
+        logger.warn(
+            `.. recherche Steam indisponible pour "${term}" : ${err.message ?? err}`,
+        );
+    }
+
+    // 2) Repli BDD : jeux déjà connus du bot.
+    try {
+        const dbChoices = await getGameAutocompleteOptions(term);
+        return dbChoices.slice(0, limit).map((choice) => ({
+            name: formatGameChoice(choice.name, choice.value),
+            value: choice.value,
+        }));
+    } catch (err) {
+        logger.warn(
+            `.. recherche BDD indisponible pour "${term}" : ${err.message ?? err}`,
+        );
+        return [];
+    }
+}
+
 module.exports = {
     truncateAutocompleteName,
     getGameAutocompleteOptions,
+    getSteamGameAutocompleteOptions,
 };

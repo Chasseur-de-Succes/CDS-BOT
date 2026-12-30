@@ -3,12 +3,18 @@ const {
     displayHealth,
     getRandomPrivateJokes,
 } = require("../../../util/events/tower/towerUtils");
-const { TowerRepository } = require("../../../repositories");
+const { TowerRepository, HoleRepository } = require("../../../repositories");
+const { buildBossInfoFields } = require("../../../util/events/common/bossInfo");
 
 const infoBoss = async (interaction, options) => {
     const guildId = interaction.guildId;
-    const currentTower = await TowerRepository.findCurrentSeason(guildId);
-    const season = currentTower?.season;
+    // La Tour peut être terminée alors que le Trou tourne encore : on garde la
+    // saison courante via l'un ou l'autre pour continuer à répondre.
+    const [currentTower, currentHole] = await Promise.all([
+        TowerRepository.findCurrentSeason(guildId),
+        HoleRepository.findCurrentSeason(guildId),
+    ]);
+    const season = currentTower?.season ?? currentHole?.season;
     if (typeof season === "undefined") {
         return interaction.reply({
             content: "Aucune saison en cours.",
@@ -16,11 +22,12 @@ const infoBoss = async (interaction, options) => {
         });
     }
 
-    // Récupère le boss courant non mort
-    const currentBoss = await TowerRepository.findCurrentBoss(
-        currentTower.id,
-        currentTower.season,
-    );
+    const tower =
+        currentTower ??
+        (await TowerRepository.findAnyByGuildIdAndSeason(guildId, season));
+    const currentBoss = tower
+        ? await TowerRepository.findCurrentBoss(tower.id, season)
+        : null;
     if (!currentBoss) {
         return interaction.reply({
             content: "Aucun boss n'est actif actuellement.",
@@ -41,6 +48,13 @@ const infoBoss = async (interaction, options) => {
         name: `${currentBoss.hp}/${currentBoss.maxHp}`,
         value: `${displayHealth(currentBoss)}`,
     });
+
+    // Mécaniques de la saison 2 - masquées tant qu'elles n'ont pas été
+    // découvertes collectivement (ou que le boss n'est pas vaincu).
+    // Le rendu est partagé avec le feed de l'événement.
+    for (const field of buildBossInfoFields(currentBoss)) {
+        embed.addFields(field);
+    }
 
     return interaction.reply({
         embeds: [embed],

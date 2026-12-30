@@ -1,21 +1,14 @@
 const { MessageFlags } = require("discord.js");
-const {
-    createError,
-    createLogs,
-    createEmbed,
-} = require("../../../../util/envoiMsg");
+const { createError, createLogs } = require("../../../../util/envoiMsg");
 const { NEW_SALON } = require("../../../../util/constants");
-const {
-    healBoss,
-    displayHealth,
-} = require("../../../../util/events/tower/towerUtils");
-const { MESSAGE } = require("../../../../data/event/tower/constants.json");
+const { healBoss } = require("../../../../util/events/tower/towerUtils");
 const {
     GuildConfigRepository,
     UserRepository,
     TowerRepository,
     TowerStatsRepository,
 } = require("../../../../repositories");
+const { addFeedEntry } = require("../../../../util/events/common/eventFeed");
 
 async function heal(interaction, options) {
     const guildId = interaction.guildId;
@@ -89,14 +82,15 @@ async function heal(interaction, options) {
         });
     }
 
-    // recup boss courant (via la tour)
-    const currentBoss = await TowerRepository.findAliveBoss(
+    // recup boss courant (révélé et vivant, via la tour)
+    const currentBoss = await TowerRepository.findCurrentBoss(
         currentTower.id,
         season,
     );
     if (!currentBoss) {
         return interaction.editReply({
-            content: "Aucun boss n'est actif actuellement. Heal impossible.",
+            content:
+                "Aucun boss révélé et vivant actuellement. Heal impossible.",
         });
     }
 
@@ -167,43 +161,44 @@ async function heal(interaction, options) {
     }
 
     // on peut heal !!
-    await TowerStatsRepository.addCompletedGame(adminDb, season, appid);
+    await TowerStatsRepository.completeGames(adminDb, season, appid);
 
     // heal le boss
+    const hpBefore = currentBoss.hp;
     await healBoss(currentBoss);
-    const descHeal = randomHealDesc();
+    const healed = currentBoss.hp - hpBefore;
+
+    const healText =
+        healed > 0
+            ? `Le boss récupère **${healed} PV**`
+            : "Le boss est déjà au maximum de PV";
 
     // logs
     await createLogs(
         client,
         guildId,
         `🗼 ADMIN TOWER [${season}] : Nouveau jeu validé`,
-        `${author} vient de valider **${gameName}** (${appid}) ! Le boss se heal !`,
+        `${author} vient de valider **${gameName}** (${appid}) ! ${healText}.`,
         "",
         "#DC8514",
     );
 
-    const embed = createEmbed({
-        title: "🛡️ Intervention d'un stalker",
-        url: `https://store.steampowered.com/app/${appid}/`,
-        desc: descHeal,
-        color: "#00b7ff",
-        footer: {
-            text: `Le boss récupère des forces...`,
-        },
-    });
-    embed.addFields({
-        name: `${currentBoss.hp}/${currentBoss.maxHp}`,
-        value: `${displayHealth(currentBoss)}`,
-    });
+    // Plus de message public : l'action va dans le feed épinglé.
+    await addFeedEntry(
+        client,
+        guildId,
+        season,
+        "tower",
+        healed > 0
+            ? `🛡️ **${author}** (admin) soigne **${currentBoss.name}** (+${healed} PV) avec **${gameName}**`
+            : `🛡️ **${author}** (admin) tente de soigner **${currentBoss.name}** (déjà au max) avec **${gameName}**`,
+    );
 
-    await client.channels.cache.get(eventChannelId).send({ embeds: [embed] });
-    return interaction.editReply("Ton jeu a bien soigné le boss !");
-}
-
-function randomHealDesc() {
-    const heals = MESSAGE["1"].ADMIN_HEAL;
-    return heals[Math.floor(Math.random() * heals.length)];
+    return interaction.editReply(
+        healed > 0
+            ? `Ton jeu a bien soigné le boss (+${healed} PV) !`
+            : "Ton jeu a été validé, mais le boss était déjà au maximum.",
+    );
 }
 
 exports.heal = heal;

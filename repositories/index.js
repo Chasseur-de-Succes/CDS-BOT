@@ -15,5 +15,9 @@ module.exports = {
     JobRepository: require("./JobRepository"),
     TowerRepository: require("./TowerRepository"),
     TowerStatsRepository: require("./TowerStatsRepository"),
+    HoleRepository: require("./HoleRepository"),
+    HoleStatsRepository: require("./HoleStatsRepository"),
     GameItemShopRepository: require("./GameItemShopRepository"),
+    EventFeedRepository: require("./EventFeedRepository"),
+    StalkerBonusRepository: require("./StalkerBonusRepository"),
 };

@@ -6,6 +6,7 @@ const {
     GameRepository,
     TowerRepository,
     TowerStatsRepository,
+    HoleRepository,
 } = require("../../../../repositories");
 
 async function allGame(interaction, options) {
@@ -21,11 +22,15 @@ async function allGame(interaction, options) {
         });
     }
 
-    // saison en cours (via la ligne Tower)
+    // saison en cours (Tour en cours ou Trou encore ouvert)
     const currentTower = await TowerRepository.findCurrentSeason(
         interaction.guildId,
     );
-    if (!currentTower) {
+    const currentHole = await HoleRepository.findCurrentSeason(
+        interaction.guildId,
+    );
+    const season = currentTower?.season ?? currentHole?.season;
+    if (typeof season === "undefined") {
         return await interaction.editReply({
             content: "L'évènement n'a pas encore commencé !",
         });
@@ -34,7 +39,7 @@ async function allGame(interaction, options) {
     // récup les stats tower de l'user pour la saison
     const towerStats = await TowerStatsRepository.findByUserAndSeason(
         userDb,
-        currentTower.season,
+        season,
     );
     if (!towerStats) {
         return await interaction.editReply({

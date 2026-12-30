@@ -3,6 +3,7 @@ const {
     UserRepository,
     TowerRepository,
     TowerStatsRepository,
+    HoleRepository,
 } = require("../../../../repositories");
 
 async function down(interaction, options) {
@@ -26,8 +27,11 @@ async function down(interaction, options) {
     // saison en cours (via la ligne Tower)
     const currentTower = await TowerRepository.findCurrentSeason(guildId);
     if (!currentTower) {
+        const currentHole = await HoleRepository.findCurrentSeason(guildId);
         return await interaction.reply({
-            content: "Événement déjà arrêté !",
+            content: currentHole
+                ? "La Tour est terminée : il n'y a plus d'étage à retirer."
+                : "Événement déjà arrêté !",
         });
     }
 

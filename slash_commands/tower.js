@@ -4,8 +4,11 @@ const {
     validerJeu,
     classement,
     infoBoss,
+    mesJeux,
 } = require("./subcommands/tower");
-const { getGameAutocompleteOptions } = require("../util/autocompleteUtils");
+const {
+    getSteamGameAutocompleteOptions,
+} = require("../util/autocompleteUtils");
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -34,6 +37,13 @@ module.exports = {
         )
         .addSubcommand((sub) =>
             sub
+                .setName("mes-jeux")
+                .setDescription(
+                    "Affiche tous tes jeux validés (visible par toi seul)",
+                ),
+        )
+        .addSubcommand((sub) =>
+            sub
                 .setName("valider-jeu")
                 .setDescription("Valider un jeu (100%)")
                 .addIntegerOption((option) =>
@@ -52,9 +62,19 @@ module.exports = {
         const focusedValue = interaction.options.getFocused(true);
         let choices = [];
 
-        // cmd boss valider, autocomplete sur nom jeu
+        // valider-jeu : recherche du jeu via l'API Steam (repli BDD).
         if (focusedValue.name === "jeu" && focusedValue.value) {
-            choices = await getGameAutocompleteOptions(focusedValue.value);
+            try {
+                choices = await getSteamGameAutocompleteOptions(
+                    interaction.client,
+                    focusedValue.value,
+                );
+            } catch (err) {
+                logger.warn(
+                    `.. autocomplete valider-jeu indisponible : ${err.message ?? err}`,
+                );
+                choices = [];
+            }
         }
 
         await interaction.respond(choices);
@@ -69,6 +89,8 @@ module.exports = {
             await classement(interaction, interaction.options);
         } else if (subcommand === "info-boss") {
             await infoBoss(interaction, interaction.options);
+        } else if (subcommand === "mes-jeux") {
+            await mesJeux(interaction, interaction.options);
         }
     },
 };
